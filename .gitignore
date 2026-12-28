@@ -1,0 +1,38 @@
+# Local setup and training
+.tmp/
+.venv/
+__pycache__/
+*.pyc
+*.dll
+*.dll.lib
+*.pdb
+*.rlib
+*.exe
+*.log
+*.safetensors
+*.pt
+!weights/linnea-2600.pt
+runs/
+.enable-review
+.env
+.env.*
+.vscode/
+.idea/
+
+# Pinned upstream source files restored by tools/fetch_sources.py
+extern/
+model7/*
+!model7/_retaim_native.py
+model9/*
+!model9/_retaim_native.py
+
+# Machine-specific setup
+tools/install.py
+tools/diagnose.py
+tools/policy_gap.py
+tools/result.py
+tools/trend.py
+tools/render.py
+tools/preview_diagrams.py
+tests/history/
+*.part

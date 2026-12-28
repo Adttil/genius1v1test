@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>莉邪内战训练 · 1V1</title>
+<style>
+:root{--ink:#192f36;--muted:#566f74;--line:#dce6e5;--paper:#fff;--green:#087965;--blue:#415d9b}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#f3f6f5;font:14px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1136px;padding:0 28px 36px;margin:auto}
+header,.row,.brand,.actions,.legend,.tabs,.spread{display:flex;align-items:center;gap:12px}
+header,.spread{justify-content:space-between}
+header{padding:25px 0}
+h1,h2,h3,p{margin:0}
+h1{font-size:21px;font-weight:650;letter-spacing:.05em}
+.brand>svg{height:38px;width:38px}
+small,.sub,.legend,footer{color:var(--muted);font-size:12px}
+.brand small{letter-spacing:.14em;font-weight:600}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px;font:inherit;font-weight:550;color:var(--green);border:1px solid var(--line);background:white;padding:8px 15px;border-radius:9px;cursor:pointer}
+button svg{height:14px;width:14px;fill:currentColor}
+button:hover:enabled{border-color:var(--green);background:#f2fbf8}
+button:disabled{opacity:.48;cursor:default}
+button.primary,button.primary:hover:enabled{background:var(--green);color:white;border-color:var(--green)}
+button.primary:hover:enabled{background:#075f50}
+button:focus-visible,summary:focus-visible{outline:3px solid #66b6e7;outline-offset:3px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;box-shadow:0 2px 4px #143f3503}
+.hero{display:grid;grid-template-columns:1.6fr 1fr;padding:22px 26px;gap:18px 32px}
+.pill{display:inline-flex;align-items:center;gap:7px;background:#eef2f2;padding:4px 10px;border-radius:20px;font-weight:600;font-size:12px;color:var(--muted)}
+.pill:before,.dot{content:"";width:7px;height:7px;background:currentColor;border-radius:100%;display:inline-block}
+.pill.on{background:#ddf5eb;color:#067154}
+.pill.wait{background:#fff1d8;color:#8b5b0d}
+.pill.bad,#error{background:#ffede8;color:#a13320}
+#error{padding:10px 16px;margin-bottom:14px;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+#phase{font-weight:600;overflow-wrap:anywhere}
+#phase:empty{display:none}
+#pct{font-size:29px;letter-spacing:-.035em;color:var(--green);font-weight:620;line-height:1.25}
+.progress{height:9px;border-radius:8px;background:#e8f0ef;overflow:hidden;margin:16px 0 10px}
+#bar{background:var(--green);width:0;height:100%;border-radius:8px;transition:width .4s}
+#message{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);margin-top:9px}
+.stages{grid-column:1/-1;list-style:none;padding:17px 0 0;margin:0;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1.1fr 1fr;gap:18px}
+.stages li{display:flex;gap:10px;align-items:flex-start;color:var(--muted)}
+.stages li:before{content:attr(data-index);font-weight:600;font-size:12px;display:grid;place-items:center;flex:none;border-radius:50%;width:24px;height:24px;background:#eaf0ef}
+.stages b{font-weight:600}
+.stages span{font-size:12px;margin-left:9px;white-space:nowrap}
+.stages small{display:block;margin-top:2px}
+.stages .done:before{content:"✓";color:var(--green);background:#ddf5eb}
+.stages .current,.stages .done b{color:var(--green)}
+.stages .current:before{background:var(--green);color:white}
+.stages .current span{font-weight:600}
+.times,.stats,.charts,.losses{display:grid;gap:16px}
+.times{border-left:1px solid var(--line);padding-left:32px;grid-template-columns:1fr 1fr;align-content:center}
+.label{color:var(--muted);font-size:13px}
+.time{display:block;font-size:22px;font-weight:550;letter-spacing:-.025em;margin-top:4px}
+.times .sub{grid-column:1/-1}
+.stats{grid-template-columns:repeat(5,minmax(0,1fr));gap:0;padding:16px 0;margin:16px 0 20px}
+.stats>div,.losses>div{padding:0 26px;border-left:1px solid var(--line);min-width:0}
+.stats>div:first-child,.losses>div:first-child{border:0}
+.value{font-size:clamp(22px,2.2vw,28px);letter-spacing:-.025em;line-height:1.4;font-weight:600;margin-top:4px}
+.unit{color:var(--muted);font-weight:400;margin-left:6px;font-size:12px;letter-spacing:0}
+.gpu-note{grid-column:1/-1;font-size:12px;color:var(--muted);padding:12px 26px 0}
+h2{font-size:17px;letter-spacing:.05em}
+.tabs{background:#e5edeb;padding:3px;border-radius:9px;gap:2px}
+.tabs button{border:none;padding:4px 11px;background:none;font-size:12px;color:var(--muted);border-radius:6px}
+.tabs button[aria-pressed=true]{background:white;box-shadow:0 1px 3px #102d321a;color:var(--ink)}
+.charts{grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0 16px}
+.chart{position:relative;padding:18px 22px 13px;min-width:0}
+h3{font-size:14px;font-weight:600}
+.legend{gap:6px;flex-wrap:wrap;min-height:20px}
+.legend .dot{flex:none}
+#monitor{display:block;color:var(--green);margin-top:5px}
+.chart>.spread{min-height:33px;flex-wrap:wrap;gap:6px}
+.legend span+span{margin-left:10px}
+.plot{margin-top:12px;position:relative}
+canvas{width:100%;height:150px;display:block;touch-action:pan-y}
+.tip{position:absolute;top:0;pointer-events:none;background:#19353bf2;color:white;padding:6px 10px;box-shadow:0 3px 10px #122c301a;border-radius:7px;white-space:pre;line-height:1.7;font-size:12px}
+.live{font-size:21px;font-weight:600;letter-spacing:-.015em}
+.losses{padding:16px 0;grid-template-columns:repeat(4,minmax(0,1fr));gap:0}
+.losses b{display:block;margin-top:4px;font-weight:550;font-size:17px}
+details{padding:16px 23px;margin-top:16px}
+summary{cursor:pointer;font-weight:600}
+pre{font:13px/1.75 Consolas,"Microsoft YaHei",monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin:15px 0 0}
+footer{margin-top:18px;flex-wrap:wrap}
+[hidden]{display:none!important}
+@media(max-width:780px){
+ main{padding:0 15px 25px}
+ .hero{grid-template-columns:1fr;gap:16px;padding:19px}
+ .stages{grid-template-columns:1fr;gap:12px;padding-top:14px}
+ .stages small{margin-top:0}
+ .times{border-left:0;border-top:1px solid var(--line);padding:14px 0 0;gap:9px}
+ .stats{grid-template-columns:repeat(6,minmax(0,1fr));row-gap:14px}
+ .stats>div{grid-column:span 2}
+ .stats>div:nth-child(n+4){grid-column:span 3}
+ .stats>div:nth-child(4){border:0}
+ .gpu-note{padding:0 19px}
+ .losses{grid-template-columns:1fr 1fr;row-gap:18px}
+ .stats>div,.losses>div{padding:0 19px}
+ .losses>div:nth-child(3){border:0}
+ .charts{grid-template-columns:1fr}
+ .chart{padding:15px 18px 12px}
+}
+@media(max-width:520px){
+ header{flex-wrap:wrap;gap:15px;padding:20px 0 14px}
+ .actions{width:100%}
+ .actions button{flex:1}
+ .brand{gap:9px}
+ .time{font-size:20px}
+ .value{font-size:clamp(15px,4.6vw,21px)}
+ .unit{margin-left:4px}
+ .stats>div{padding:0 9px}
+ .stats .label{font-size:12px}
+ .gpu-note,.losses>div{padding:0 13px}
+ .tabs button{padding:4px 8px}
+ .hero .row{gap:6px;flex-wrap:wrap}
+ #phase{font-size:13px}
+ .legend{font-size:11px}
+ #pct{font-size:24px}
+}
+@media(prefers-reduced-motion:reduce){#bar{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#087965"/><g stroke="#fff" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M9 25V13l11-6 11 6v12l-11 7z" opacity=".48"/><path d="m9 25 8-8 5 5 9-9m-6 0h6v6"/></g></svg>
+    <div><h1>莉邪内战训练</h1><small>1V1 · MIRROR</small></div>
+  </div>
+  <div class="actions">
+    <button id="pause" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="3.5" height="12" rx="1"/><rect x="9.5" y="2" width="3.5" height="12" rx="1"/></svg>保存并暂停</button>
+    <button id="resume" class="primary" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2Q3 1 4 1.5L14 7.5Q15 8 14 8.5L4 14.5Q3 15 3 14Z"/></svg>继续</button>
+  </div>
+</header>
+<p id="error" role="alert" hidden></p>
+<section class="card hero" aria-label="任务进度">
+  <div>
+    <div class="spread">
+      <div class="row"><span id="state" role="status" class="pill">连接中</span><span id="phase"></span></div>
+      <strong id="pct">—</strong>
+    </div>
+    <div class="progress" role="progressbar" aria-label="训练更新进度" id="progress"><div id="bar"></div></div>
+    <div class="spread"><span>训练更新 <b id="steps">—</b></span><small id="updated"></small></div>
+    <p id="message"></p>
+  </div>
+  <div class="times">
+    <div><span class="label">累计用时</span><strong class="time" id="elapsed">—</strong></div>
+    <div><span class="label" id="etaLabel">训练剩余</span><strong class="time" id="eta">—</strong></div>
+    <div class="sub" id="finish">等待进度估计</div>
+  </div>
+  <ol class="stages" aria-label="实验阶段">
+    <li data-index="1" id="distill"><div><b>v9 蒸馏</b><span id="distillSteps">960 批</span>
+      <small>学习 v9 的出招概率和胜负判断</small></div></li>
+    <li data-index="2" id="ppo"><div><b>PPO 强化学习</b><span id="ppoSteps">—</span>
+      <small>自博弈与对固定 v9 交替，各占一半</small></div></li>
+    <li data-index="3" id="formal"><div><b>正式评测</b><span id="formalState">待开始</span>
+      <small>换座比较直接决策、短考和长考</small></div></li>
+  </ol>
+</section>
+<section class="stats card" aria-label="训练数据">
+  <div><div class="label">已完成对局</div><div class="value" id="games">—</div></div>
+  <div><div class="label">累计行动数</div><div class="value" id="actions">—</div></div>
+  <div><div class="label">行动 / 秒</div><div class="value" id="sps">—</div></div>
+  <div><div class="label">GPU 瞬时利用率</div><div class="value" id="gpuUtil">无数据</div></div>
+  <div><div class="label">训练预留显存峰值</div><div class="value"><span id="gpu">—</span><span class="unit">MiB</span></div></div>
+  <p class="gpu-note"><b id="gpuModel">NVIDIA 独显</b> 的利用率包含整张卡上的其他程序。显存峰值由训练进程记录，暂停后保留上次读数。</p>
+</section>
+<div class="spread">
+  <h2>训练趋势</h2>
+  <div class="tabs" aria-label="历史范围">
+    <button data-range="120" aria-pressed="false">近 120 条</button>
+    <button data-range="600" aria-pressed="false">近 600 条</button>
+    <button data-range="all" aria-pressed="true">全程</button>
+  </div>
+</div>
+<div class="charts">
+  <section class="card chart">
+    <div class="spread"><h3>对 v9 得分率</h3><span style="color:var(--green)" id="wr" class="live">—</span></div>
+    <div class="legend"><i class="dot" style="color:var(--green)"></i>近 100 个对战批均值 <i class="dot" style="color:var(--blue);margin-left:6px"></i>开发集 <b id="eval">—</b><label style="cursor:pointer;margin-left:auto"><input type="checkbox" id="rawScores" style="vertical-align:middle;accent-color:var(--green)">单批得分</label></div>
+    <div class="plot"><canvas id="win_rate" aria-label="对 v9 的训练得分和开发集得分"></canvas></div>
+    <small id="scoreNote">仅 PPO 对 v9 时产生训练得分。</small>
+    <small id="monitor" hidden></small>
+  </section>
+  <section class="card chart">
+    <div class="spread"><h3>信念网络 · 训练 NLL</h3><span id="nll" class="live">—</span></div>
+    <div class="legend">全程独立训练 · 每批学习一遍对手手牌和骰子的分布</div>
+    <div class="plot"><canvas id="belief_nll" aria-label="信念网络训练负对数似然趋势"></canvas></div>
+    <small>每个非空位置的负对数似然，越低说明对训练样本预测得越准。</small>
+  </section>
+  <section class="card chart">
+    <div class="spread"><h3>策略与价值总损失</h3><span id="lossNow" class="live">—</span></div>
+    <div class="legend">蒸馏与 PPO 的损失定义不同，信念网络单独计算</div>
+    <div class="plot"><canvas id="loss" aria-label="总损失趋势"></canvas></div>
+  </section>
+  <section class="card chart">
+    <div class="spread"><h3>运行指标</h3><div class="tabs" aria-label="运行指标">
+      <button data-stat="speed" aria-pressed="true">行动速度</button>
+      <button data-stat="memory" aria-pressed="false">预留显存</button>
+    </div></div>
+    <div class="legend" id="statUnits">最近一批的平均行动数 / 秒</div>
+    <div class="plot"><canvas id="speed" aria-label="训练速度趋势"></canvas></div>
+    <div class="plot" hidden><canvas id="memory" aria-label="训练进程预留显存峰值趋势"></canvas></div>
+  </section>
+</div>
+<section class="losses card" aria-label="最近一次更新">
+  <div><span class="label">策略损失</span><b id="policy">—</b></div>
+  <div><span class="label">价值损失</span><b id="value">—</b></div>
+  <div><span class="label">策略熵</span><b id="entropy">—</b></div>
+  <div><span class="label">KL 散度</span><b id="kl">—</b></div>
+</section>
+<details id="reviewBox" class="card" hidden><summary>Codex 最近检查</summary><pre id="review"></pre></details>
+<details id="reportBox" class="card" hidden><summary>评测报告</summary><pre id="report"></pre></details>
+<footer class="spread"><span id="connection">正在连接本机服务</span><span>关闭此页面不会停止训练</span></footer>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const num = Number.isFinite;
+const put = (id, value) => { $(id).textContent = value; };
+const fmt = (n, d=0) => num(n) ? n.toLocaleString('zh-CN',{maximumFractionDigits:d}) : '—';
+const pct = n => num(n) ? (n*100).toFixed(1)+'%' : '—';
+const metric = n => num(n) ? (Math.abs(n)<0.0001 && n!==0 ? n.toExponential(2) : n.toFixed(4)) : '—';
+const time = n => {
+  if (!num(n) || n<0) return '—';
+  return [Math.floor(n/3600),Math.floor(n/60)%60,Math.floor(n)%60].map(v=>String(v).padStart(2,'0')).join(':');
+};
+const states = {idle:'等待启动', starting:'启动中', running:'训练中', evaluating:'评测中', pausing:'暂停中', paused:'已暂停', finished:'已完成', failed:'运行失败', interrupted:'进程已退出'};
+let data = null, range = 'all', sending = false, pending = false, lastError = '';
+const plots = [
+  ['win_rate','win_rate','训练得分','#087965',pct],
+  ['belief_nll','belief_nll','训练 NLL','#087965',metric],
+  ['loss','loss','损失','#415d9b',metric],
+  ['speed','sps','行动 / 秒','#087965',v=>fmt(v,1)],
+  ['memory','gpu_mb','预留峰值 MiB','#415d9b',v=>fmt(v,1)]
+];
+function rolling(history){
+  const recent=[];
+  let sum=0;
+  for(const row of history){
+    if(num(row.win_rate)){
+      recent.push(row.win_rate);
+      sum+=row.win_rate;
+      if(recent.length>100)sum-=recent.shift();
+    }
+    row.smooth=recent.length===100?sum/100:null;
+  }
+}
+$('rawScores').onchange=()=>redraw();
+// Keep the first, last and both extrema in each pixel bin. Tooltips use
+// all original updates, even when several thousand share a narrow chart.
+function chartView(history, key, width, raw){
+  const rows=range==='all'?history:history.slice(-Number(range));
+  const fields=key==='win_rate'?['smooth','eval_wr',...(raw?[key]:[])]:[key];
+  const stride=Math.max(1,Math.ceil(rows.length/width)), traces={};
+  let low=Infinity, high=-Infinity;
+  for(const field of fields){
+    const points=traces[field]=[];
+    for(let i=0;i<rows.length;i+=stride){
+      let first=-1,last,min,max;
+      const end=Math.min(i+stride,rows.length);
+      for(let j=i;j<end;j++){
+        const v=rows[j][field];
+        if(!num(v))continue;
+        if(first<0)first=min=max=j;
+        if(v<rows[min][field])min=j;
+        if(v>rows[max][field])max=j;
+        last=j;
+      }
+      if(first<0)continue;
+      low=Math.min(low,rows[min][field]);
+      high=Math.max(high,rows[max][field]);
+      points.push(first);
+      for(const k of [Math.min(min,max),Math.max(min,max),last]){
+        if(k!==points.at(-1))points.push(k);
+      }
+    }
+  }
+  return {history,range,width,raw,rows,traces,low,high};
+}
+function draw([id,key,name,color,format], mouse=null) {
+  const canvas=$(id), tip=canvas.nextElementSibling, ctx=canvas.getContext('2d');
+  const width=canvas.clientWidth, height=canvas.clientHeight, ratio=window.devicePixelRatio||1;
+  if(!width || !height) return;
+  canvas.width=Math.round(width*ratio); canvas.height=Math.round(height*ratio);
+  ctx.scale(ratio,ratio);
+  const history=data?.history||[];
+  const score=key==='win_rate', raw=$('rawScores').checked;
+  const view=canvas.view;
+  if(!view || view.history!==history || view.range!==range || view.width!==width || view.raw!==raw)
+    canvas.view=chartView(history,key,width,raw);
+  const {rows,traces,low,high}=canvas.view;
+  const valid=num(low);
+  let lo=score?Math.max(0,Math.floor((Math.min(.405,low)-.005)*20)/20):low;
+  let hi=score?Math.min(1,Math.ceil((Math.max(.595,high)+.005)*20)/20):high;
+  if(!score && valid){
+    const pad=(hi-lo)*.1 || Math.abs(lo)*.04 || .01;
+    lo-=pad; hi+=pad;
+  }
+  tip.hidden=true;
+  const yLabel=v=>score?pct(v).replace('.0%','%'):fmt(v,format===metric?4:1);
+  ctx.font='11px "Segoe UI",sans-serif'; ctx.fillStyle='#627b81';
+  const left=valid ? Math.max(...[lo,(lo+hi)/2,hi].map(v=>ctx.measureText(yLabel(v)).width))+9:4;
+  const right=width-7, top=10, bottom=height-25;
+  const y=v=>bottom-(v-lo)*(bottom-top)/(hi-lo);
+  ctx.textAlign='right';
+  function line(x1,y1,x2,y2,stroke){
+    ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2);
+    ctx.lineWidth=1; ctx.strokeStyle=stroke; ctx.stroke();
+  }
+  for(let i=0;i<3;i++){
+    const at=top+(bottom-top)*i/2;
+    line(left,at,right,at,'#e5edec');
+    if(valid) ctx.fillText(yLabel(hi-(hi-lo)*i/2),left-8,at+4);
+  }
+  ctx.textAlign='center';
+  if(!valid){
+    ctx.font='13px "Microsoft YaHei",sans-serif'; ctx.fillStyle='#798d91';
+    ctx.fillText(score?'等待首次开发集评测':'等待训练数据',width/2,height/2-13); return;
+  }
+  const start=rows[0].step, stop=rows.at(-1).step;
+  const x=i=>left+(right-left)*(stop>start?(rows[i].step-start)/(stop-start):i/Math.max(1,rows.length-1));
+  const ticks=rows.length>3 ? [0, Math.floor(rows.length/2), rows.length-1] : rows.map((_,i)=>i);
+  for (const i of ticks) {
+    ctx.textAlign=i===0?'left':i===rows.length-1?'right':'center';
+    ctx.fillText(fmt(rows[i].step),x(i),height-5);
+  }
+  const dot=(i,v,c)=>{ctx.beginPath(); ctx.arc(x(i),y(v),3,0,Math.PI*2);ctx.fillStyle=c;ctx.fill();};
+  function series(field,stroke,weight=1.8){
+    let count=0, latest;
+    ctx.beginPath(); ctx.lineWidth=weight; ctx.strokeStyle=stroke; ctx.lineJoin='round';
+    traces[field].forEach(i=>{
+      const r=rows[i];
+      if(count===0)ctx.moveTo(x(i),y(r[field]));
+      else{
+        if(field==='eval_wr')ctx.lineTo(x(i),y(rows[latest][field]));
+        ctx.lineTo(x(i),y(r[field]));
+      }
+      latest=i; count++;
+    });
+    ctx.stroke();
+    if(count) dot(latest,rows[latest][field],stroke);
+  }
+  if(score){
+    ctx.setLineDash([4,4]); line(left,y(.5),right,y(.5),'#aabebe'); ctx.setLineDash([]);
+    if(raw)series(key,'#7dbbb69c',1);
+    series('eval_wr','#415d9b');
+    series('smooth',color,2.8);
+  }else series(key,color);
+  if(mouse!==null){
+    let i=0, end=rows.length-1;
+    while(i<end){
+      const j=Math.floor((i+end)/2);
+      if(x(j)<mouse)i=j+1; else end=j;
+    }
+    if(i>0 && Math.abs(x(i-1)-mouse)<Math.abs(x(i)-mouse))i--;
+    line(x(i),top,x(i),bottom,'#93a5a8');
+    const cursor=score?rows[i].smooth:rows[i][key];
+    if(num(cursor))dot(i,cursor,color);
+    tip.textContent='更新 '+fmt(rows[i].step)+'\n'+name+'  '+format(rows[i][key])
+      +(score&&num(rows[i].smooth)?'\n对战均值  '+pct(rows[i].smooth):'')
+      +(score&&num(rows[i].eval_wr)?'\n最近开发集  '+pct(rows[i].eval_wr):'');
+    tip.hidden=false;
+    tip.style.left=Math.max(0,Math.min(width-tip.offsetWidth, x(i)<width/2?x(i)+10:x(i)-tip.offsetWidth-10))+'px';
+  }
+}
+function redraw(){plots.forEach(p=>draw(p,p.mouse));}
+for(const p of plots){
+  const canvas=$(p[0]), tip=document.createElement('div');
+  tip.className='tip'; tip.hidden=true; canvas.after(tip);
+  canvas.onpointermove=e=>{p.mouse=e.clientX-canvas.getBoundingClientRect().left;draw(p,p.mouse);};
+  canvas.onpointerleave=()=>{p.mouse=null;draw(p);};
+}
+window.addEventListener('resize',redraw);
+for(const btn of document.querySelectorAll('[data-range]')){
+  btn.onclick=()=>{
+    range=btn.dataset.range;
+    for(const b of document.querySelectorAll('[data-range]')) b.setAttribute('aria-pressed',String(b===btn));
+    redraw();
+  };
+}
+for(const btn of document.querySelectorAll('[data-stat]')){
+  btn.onclick=()=>{
+    for(const b of document.querySelectorAll('[data-stat]')){
+      b.setAttribute('aria-pressed',String(b===btn));
+      $(b.dataset.stat).parentElement.hidden=b!==btn;
+    }
+    put('statUnits',btn.dataset.stat==='speed'?'每批平均行动数 / 秒':'训练进程预留峰值 · MiB，重启后重新计数');
+    redraw();
+  };
+}
+function stages(d){
+  const s=d.status, step=s.step||0, warm=960, total=s.total_steps;
+  const done=d.state==='finished', idle=d.state==='idle';
+  const dev=d.state==='evaluating' && /开发集|扩大复核/.test(s.phase||'');
+  const formal=done || (!dev && (step>=total || num(s.plateau_step)));
+  const current=formal?2:step<warm||dev&&step===warm?0:1;
+  ['distill','ppo','formal'].forEach((id,i)=>{
+    const here=!idle&&!done&&i===current;
+    $(id).className=done||i<current?'done':here?'current':'';
+    if(here)$(id).setAttribute('aria-current','step');
+    else $(id).removeAttribute('aria-current');
+  });
+  put('distillSteps',fmt(Math.min(step,warm))+' / '+fmt(warm)+' 批');
+  put('ppoSteps',fmt(Math.max(0,step-warm))+' / '+fmt(total-warm)+' 批'+(num(s.plateau_step)?' · 提前结束':''));
+  put('formalState',done?'已完成':!formal?'待开始':d.state==='evaluating'?'进行中':states[d.state]||'待开始');
+  let phase=s.phase||'';
+  if(d.state==='paused')phase='下一步 · '+['v9 蒸馏','PPO 强化学习','正式评测'][current];
+  if(d.state==='running')phase=phase.replace('自主策略','PPO').replace('独立网络 · ','');
+  put('phase',phase);
+  put('etaLabel',formal&&!done?'本组剩余':Array.isArray(s.monitor)?'训练剩余（按上限）':'训练剩余');
+  return formal;
+}
+function render(d){
+  const changed=data?.history!==d.history;
+  if(changed)rolling(d.history||[]);
+  data=d;
+  const s=d.status, active=['running','starting','evaluating'].includes(d.state);
+  const done=d.state==='finished', now=Date.now()/1000;
+  const progress=num(s.step)&&s.total_steps>0?Math.min(1,Math.max(0,s.step/s.total_steps)):null;
+  $('state').className='pill '+(active||done?'on':d.state==='failed'||d.state==='interrupted'?'bad':d.state==='idle'?'':'wait');
+  put('state',states[d.state]||'未知状态');
+  const formal=stages(d);
+  put('steps',fmt(s.step)+' / '+fmt(s.total_steps));
+  put('pct',pct(progress));
+  $('bar').style.width=(progress||0)*100+'%';
+  if(progress!==null)$('progress').setAttribute('aria-valuenow',(progress*100).toFixed(1));
+  else $('progress').removeAttribute('aria-valuenow');
+  const age=num(s.updated_at)?Math.max(0,now-s.updated_at):0;
+  put('updated',s.updated_at?new Date(s.updated_at*1000).toLocaleTimeString('zh-CN',{hour12:false})+' 更新':'');
+  const hints={idle:'首次训练请从项目目录运行 train.py。',pausing:'已请求暂停，等待当前操作结束并保存。',interrupted:'训练进程已退出。继续将从最近保存的进度恢复。'};
+  put('message',hints[d.state]||s.message||'');
+  put('elapsed',time(s.elapsed_s));
+  put('eta',done?'00:00:00':active?time(s.eta_s):'—');
+  let finish=active?'正在估计剩余时间':'计时已停止';
+  if(active && num(s.eta_s)&&s.eta_s>=0){
+    const end=new Date(((s.updated_at||now)+s.eta_s)*1000);
+    finish=(formal?'本组预计完成  ':'训练预计完成  ')+end.toLocaleString('zh-CN',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
+  }
+  if(active && age>60)finish='最近 '+fmt(age)+' 秒未收到新进度';
+  put('finish',done?'任务已完成':finish);
+  put('games',fmt(s.games)); put('actions',fmt(s.env_steps)); put('sps',fmt(s.sps,1)); put('gpu',fmt(s.gpu_mb));
+  put('gpuModel',d.gpu_model||'NVIDIA 独显');
+  put('gpuUtil',num(d.gpu_util_pct)?fmt(d.gpu_util_pct)+'%':'无数据');
+  const duel=(d.history||[]).findLast(r=>num(r.win_rate));
+  put('wr',pct(duel?.smooth)); put('eval',pct(s.eval_wr)); put('lossNow',metric(s.loss));
+  put('scoreNote',num(duel?.smooth)?'绿线按 12,800 局滚动计算，跳过自博弈。蓝线沿用上次评测。虚线为 50%。':'绿线将在累计 100 个对战批后出现。勾选单批得分可查看原始数据。');
+  const monitor=Array.isArray(s.monitor)?s.monitor:null;
+  $('monitor').hidden=!monitor;
+  if(monitor){
+    const last=monitor.at(-1);
+    const selected=num(s.monitor_best_step)?'第 '+fmt(s.monitor_best_step)+' 批入选正式评测。':'按扩大复核成绩选择正式评测权重。';
+    put('monitor',(last?'最新扩大复核 · 第 '+fmt(last.step)+' 批 '+pct(last.score)+'。':'')+selected);
+  }
+  put('nll',metric(s.belief_nll)); put('policy',metric(s.policy_loss)); put('value',metric(s.value_loss));
+  put('entropy',metric(s.entropy)); put('kl',metric(s.kl));
+  $('pause').disabled=sending||!d.can_pause; $('resume').disabled=sending||!d.can_resume;
+  if($('reportBox').hidden && d.report) $('reportBox').open=done;
+  $('reviewBox').hidden=!d.review; put('review',d.review||'');
+  $('reportBox').hidden=!d.report;
+  if($('report').textContent!==d.report) put('report',d.report);
+  put('connection','本机已连接  ·  每 3 秒刷新'+(s.pid?'  ·  PID '+s.pid:''));
+  if(changed)redraw();
+}
+function error(message){
+  $('error').hidden=!message; put('error',message);
+}
+async function api(path,options={}){
+  const res=await fetch('/api/'+path,{signal:AbortSignal.timeout(6000),...options});
+  const payload=await res.json();
+  if(!res.ok) throw new Error(payload.error||'请求失败');
+  return payload;
+}
+async function refresh(){
+  if(sending||pending)return;
+  pending=true;
+  try{
+    const cursor=data?.history_cursor;
+    const d=await api('status?range=all'+(cursor?'&cursor='+encodeURIComponent(cursor):''));
+    if(d.history_start>0){
+      if(!cursor || data.history.length!==d.history_start){
+        data=null;
+        throw new Error('训练记录已变化，正在重新载入。');
+      }
+      d.history=d.history.length?data.history.concat(d.history):data.history;
+    }
+    if(!sending){render(d);error(lastError);}
+  }catch(e){
+    $('pause').disabled=true; $('resume').disabled=true;
+    put('gpuUtil','无数据'); put('connection','本机服务离线'); error('暂时无法获取进度，正在重试。'+e.message);
+  }finally{pending=false;}
+}
+async function submit(action){
+  if(sending)return;
+  sending=true; $('pause').disabled=true; $('resume').disabled=true; lastError='';
+  try{
+    await api(action,{method:'POST',headers:{'X-Console-Action':'1'}});
+  }catch(e){lastError=e.message; error(lastError);}
+  finally{sending=false; refresh();}
+}
+$('pause').onclick=()=>submit('pause');
+$('resume').onclick=()=>submit('resume');
+refresh();
+setInterval(()=>{if(!document.hidden)refresh();},3000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
+</script>
+</body>
+</html>

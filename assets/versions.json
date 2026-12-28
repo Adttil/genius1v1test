@@ -1,0 +1,26 @@
+{
+  "golden_v6.safetensors": {
+    "sha256": "87c3eca5baab3fbd11e6d3c3da951a5306bee646c40fda361afc852b18399953",
+    "url": "https://github.com/piovium/retaim-invokation/releases/download/weights/v6.0-gi7.3-bw-d384-l6-final-1501m/golden_v6_final.safetensors"
+  },
+  "v6.safetensors": {
+    "sha256": "b4776b9946672b00c24ee2f139c6dc4f16bda68f79a98638c87124ca77e015fa",
+    "url": "https://github.com/piovium/retaim-invokation/releases/download/weights/v6.0-gi7.3-bw-d384-l6-final-1501m/pt_bw_d384_l6_v6_final.ema.safetensors"
+  },
+  "golden_v7.safetensors": {
+    "sha256": "5b8b7f22ac05b3adaa89841f76f1e3c83eba61e4f99acabe363fbfe61e64ca4a",
+    "url": "https://github.com/piovium/retaim-invokation/releases/download/weights/v7.0-gi7.3-bw-d384-l6-final-1317m/golden_v7_final.safetensors"
+  },
+  "v7.safetensors": {
+    "sha256": "7a73ad00af0302d47f8a1e3ae8ee15281b8a9b40591d87ebf9176adda147b028",
+    "url": "https://github.com/piovium/retaim-invokation/releases/download/weights/v7.0-gi7.3-bw-d384-l6-final-1317m/pt_bw_d384_l6_v7_final.ema.safetensors"
+  },
+  "golden_v9.safetensors": {
+    "sha256": "69fdd0126426e30911d7dd7c7425203517db93fcef5f662e5253a58d31518334",
+    "url": "https://github.com/piovium/retaim-invokation/releases/download/weights/v9.0-gi7.3-bw-d384-l8-final-2157m/golden_v9_final.safetensors"
+  },
+  "v9.safetensors": {
+    "sha256": "cfbe99ee74057445698c32a98d2813eadaa20096f8e9df6e4da3925cc78fdd26",
+    "url": "https://github.com/piovium/retaim-invokation/releases/download/weights/v9.0-gi7.3-bw-d384-l8-final-2157m/pt_bw_v9_deep_l8_final.ema.safetensors"
+  }
+}
