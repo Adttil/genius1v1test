@@ -19,7 +19,7 @@
 
 ## 先验证结果和权重
 
-在仓库根目录运行。第一条命令只需 Python 3.11 或更新版本，从逐局记录重新算分、检查配对统计和权重 SHA-256。第二条需要安装 PyTorch，在 CPU 上用合成输入测试两张网络。两条命令都可以离线运行。
+先 [下载源码与权重](https://github.com/Adttil/genius1v1test/archive/refs/heads/main.zip) 并解压，或使用 git clone。进入仓库根目录。第一条命令只需 Python 3.11 或更新版本，从逐局记录重新算分、检查配对统计和权重 SHA-256。第二条需要安装 PyTorch，在 CPU 上用合成输入测试两张网络。两条命令都可以离线运行。
 
 ~~~sh
 python tools/verify_results.py
@@ -66,11 +66,11 @@ $py = ".venv\Scripts\python.exe"
 & $py -m pip install -r requirements.txt
 & $py tools/fetch_sources.py
 & $py tools/fetch_baselines.py --versions 9
-.\build.ps1 -Rebuild
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\build.ps1 -Rebuild
 & $py tools/match_v9.py --device cpu --pairs 2
 ~~~
 
-下载脚本按固定版本恢复上游源码、表格、基线权重和校验样例，校验 SHA-256。来源和本地适配见 [第三方说明](THIRD_PARTY.md)。单次小样本命令仅验证完整对局能否跑通。以下命令分别重跑直接决策的两组开局、复核组短考和复核组长考，均不读取旧对局缓存。
+构建示例仅对启动的 PowerShell 子进程设置脚本执行策略，不改变系统设置。下载脚本按固定版本恢复上游源码、表格、基线权重和校验样例，校验 SHA-256。来源和本地适配见 [第三方说明](THIRD_PARTY.md)。单次小样本命令仅验证完整对局能否跑通。以下命令分别重跑直接决策的两组开局、复核组短考和复核组长考，均不读取旧对局缓存。
 
 ~~~powershell
 & $py tools/match_v9.py --device cuda --pairs 512
@@ -79,6 +79,15 @@ $py = ".venv\Scripts\python.exe"
 ~~~
 
 同样的种子与座位便于配对。硬件、浮点运算、批大小或软件版本的变化都可能影响选招，随后整局轨迹也可能变化。
+
+也可用以下命令检查采样、统计、可见性及续训逻辑。统计测试中一项早期对照需要外部对局日志，缺少时会跳过。正式发布的 2,048 局可直接用上文的 verify_results.py 复算。
+
+~~~powershell
+& $py tests/test_belief.py
+& $py tests/test_stats.py
+& $py tests/visibility.py
+& $py tests/test_extension.py
+~~~
 
 ## 自己训练
 
@@ -92,7 +101,7 @@ $py = ".venv\Scripts\python.exe"
 
 - 访问 [本机控制台](http://127.0.0.1:8765/) 查看指标和暂停训练。关闭网页后训练继续。暂停会保存最近完整批次，释放训练进程占用的显存。重启后可双击 start.cmd 打开控制台再继续。
 - 每 10 批及验证前后保存。训练结束后自动在新开局上评测。每 200 批和蒸馏结束时检查 128 对固定开发集种子。控制台绿线是最近 100 个对战批的探索得分，蓝线是固定开发集上的直接决策得分。
-- 完成首轮后，关闭原控制台服务，再运行 `python extension.py` 和 `python run.py` 可从自己的完整快照续训至最多 15,000 批。续训独立保存在 runs/extended，使用额外的 512 对固定开局选权重，连续四段的平均提升较小时可提前结束。详细规则见 [extension.py](extension.py)。首轮发布权重没有优化器状态。
+- 完成首轮后，关闭原控制台服务，再使用同一虚拟环境运行 `& $py extension.py` 和 `& $py run.py` 可从自己的完整快照续训至最多 15,000 批。续训独立保存在 runs/extended，使用额外的 512 对固定开局选权重，连续四段的平均提升较小时可提前结束。详细规则见 [extension.py](extension.py)。首轮发布权重没有优化器状态。
 - 自动模型审阅默认关闭。仅当根目录存在本地的 `.enable-review` 文件时，[watch.py](watch.py) 才会随正式训练启动，使用已登录的 Codex CLI 将指标摘要发送给模型审阅，消耗账号额度。训练、早停与评测独立运行。
 
 ## 代码入口
