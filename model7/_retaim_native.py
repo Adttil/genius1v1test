@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Local adapter for the pinned Retaim tables, 2026-12-28.
-﻿from ._schema import *
+from ._schema import *
 import re
 from pathlib import Path
 import numpy as np
