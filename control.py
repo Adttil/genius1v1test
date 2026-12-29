@@ -7,6 +7,7 @@ import json
 import math
 import os
 import subprocess
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -22,6 +23,7 @@ ACTIVE = {"starting", "running", "evaluating", "pausing"}
 HISTORY_KEYS = ("step", "win_rate", "eval_wr", "loss", "belief_nll", "sps", "gpu_mb")
 guard = threading.Lock()
 child = None
+WORKER = None
 
 
 class Utilization(ctypes.Structure):
@@ -219,7 +221,7 @@ def snapshot():
     state = status.get("state", "idle")
     pending = PAUSE.exists()
     launched = child is not None and child.poll() is None
-    alive = launched or pid_alive(status.get("pid")) or lock_held()
+    alive = launched or lock_held() or (not WORKER and pid_alive(status.get("pid")))
     can_pause = alive and state in {"starting", "running", "evaluating"} and not pending
     can_resume = not alive and state in ACTIVE | {"paused", "failed"}
     if state in ACTIVE and not alive:
@@ -238,7 +240,7 @@ def request_pause():
 
 def resume():
     global child
-    python = ROOT / ".venv" / "Scripts" / "python.exe"
+    python = Path(sys.executable) if WORKER else ROOT / ".venv" / "Scripts" / "python.exe"
     if not python.is_file() or not (ROOT / "train.py").is_file():
         raise FileNotFoundError("请检查项目中的 .venv 和 train.py")
     with (RUN / "train.log").open("ab") as log:
@@ -246,7 +248,7 @@ def resume():
         PAUSE.unlink(missing_ok=True)
         try:
             child = subprocess.Popen(
-                [str(python), "-u", "train.py", "--resume"],
+                [str(python), "-u", *(WORKER or ["train.py"]), "--resume"],
                 cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
@@ -292,6 +294,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/status":
                 with guard:
                     data = snapshot()
+                    if WORKER:
+                        scores = RUN / "v9.json"
+                        data["benchmark"] = json.loads(scores.read_bytes()) if scores.exists() else []
                     data["gpu_model"] = gpu_model()
                     data["gpu_util_pct"] = gpu_utilization()
                 query = parse_qs(urlsplit(self.path).query)

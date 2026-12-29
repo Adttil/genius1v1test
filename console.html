@@ -173,6 +173,12 @@ footer{margin-top:18px;flex-wrap:wrap}
   </div>
 </div>
 <div class="charts">
+  <section class="card chart" id="benchmarkPanel" hidden style="grid-column:1/-1">
+    <div class="spread"><h3>固定换座得分率</h3><strong id="benchScore"></strong></div>
+    <div class="legend"><b style="color:#a15b23" id="vs9"></b> <b style="color:#3857b4" id="vs0"></b></div>
+    <div class="plot"><canvas id="paired" aria-label="对 v9 和冻结的莉镜 v0 的得分"></canvas></div>
+    <small>从第 15,000 批起每 100 批和末批各测 128 组固定开局，换座共 256 局。平局半分，双方直接决策。</small>
+  </section>
   <section class="card chart">
     <div class="spread"><h3>对 v9 得分率</h3><span style="color:var(--green)" id="wr" class="live">—</span></div>
     <div class="legend"><i class="dot" style="color:var(--green)"></i>近 100 个对战批均值 <i class="dot" style="color:var(--blue);margin-left:6px"></i>开发集 <b id="eval">—</b><label style="cursor:pointer;margin-left:auto"><input type="checkbox" id="rawScores" style="vertical-align:middle;accent-color:var(--green)">单批得分</label></div>
@@ -226,6 +232,7 @@ const time = n => {
 const states = {idle:'等待启动', starting:'启动中', running:'训练中', evaluating:'评测中', pausing:'暂停中', paused:'已暂停', finished:'已完成', failed:'运行失败', interrupted:'进程已退出'};
 let data = null, range = 'all', sending = false, pending = false, lastError = '';
 const plots = [
+  ['paired','paired','对 v9 得分','#a15b23',pct],
   ['win_rate','win_rate','训练得分','#087965',pct],
   ['belief_nll','belief_nll','训练 NLL','#087965',metric],
   ['loss','loss','损失','#415d9b',metric],
@@ -249,7 +256,7 @@ $('rawScores').onchange=()=>redraw();
 // all original updates, even when several thousand share a narrow chart.
 function chartView(history, key, width, raw){
   const rows=range==='all'?history:history.slice(-Number(range));
-  const fields=key==='win_rate'?['smooth','eval_wr',...(raw?[key]:[])]:[key];
+  const fields=key==='paired'?['paired','v0Score']:key==='win_rate'?['smooth','eval_wr',...(raw?[key]:[])]:[key];
   const stride=Math.max(1,Math.ceil(rows.length/width)), traces={};
   let low=Infinity, high=-Infinity;
   for(const field of fields){
@@ -282,7 +289,7 @@ function draw([id,key,name,color,format], mouse=null) {
   if(!width || !height) return;
   canvas.width=Math.round(width*ratio); canvas.height=Math.round(height*ratio);
   ctx.scale(ratio,ratio);
-  const history=data?.history||[];
+  const history=key==='paired'?data?.benchmark||[]:data?.history||[];
   const score=key==='win_rate', raw=$('rawScores').checked;
   const view=canvas.view;
   if(!view || view.history!==history || view.range!==range || view.width!==width || view.raw!==raw)
@@ -296,7 +303,8 @@ function draw([id,key,name,color,format], mouse=null) {
     lo-=pad; hi+=pad;
   }
   tip.hidden=true;
-  const yLabel=v=>score?pct(v).replace('.0%','%'):fmt(v,format===metric?4:1);
+  if(key==='paired' && valid){lo=Math.max(0,Math.floor((Math.min(.45,low)-.02)*10)/10);hi=Math.min(1,Math.ceil((Math.max(.65,high)+.02)*10)/10);}
+  const yLabel=v=>score||key==='paired'?pct(v).replace('.0%','%'):fmt(v,format===metric?4:1);
   ctx.font='11px "Segoe UI",sans-serif'; ctx.fillStyle='#627b81';
   const left=valid ? Math.max(...[lo,(lo+hi)/2,hi].map(v=>ctx.measureText(yLabel(v)).width))+9:4;
   const right=width-7, top=10, bottom=height-25;
@@ -337,13 +345,18 @@ function draw([id,key,name,color,format], mouse=null) {
       latest=i; count++;
     });
     ctx.stroke();
-    if(count) dot(latest,rows[latest][field],stroke);
+    if(key==='paired')traces[field].forEach(i=>dot(i,rows[i][field],stroke));
+    else if(count)dot(latest,rows[latest][field],stroke);
   }
   if(score){
     ctx.setLineDash([4,4]); line(left,y(.5),right,y(.5),'#aabebe'); ctx.setLineDash([]);
     if(raw)series(key,'#7dbbb69c',1);
     series('eval_wr','#415d9b');
     series('smooth',color,2.8);
+  }else if(key==='paired'){
+    ctx.setLineDash([4,4]);line(left,y(.5),right,y(.5),'#aabebe');ctx.setLineDash([]);
+    series(key,color);
+    series('v0Score','#3857b4');
   }else series(key,color);
   if(mouse!==null){
     let i=0, end=rows.length-1;
@@ -358,6 +371,7 @@ function draw([id,key,name,color,format], mouse=null) {
     tip.textContent='更新 '+fmt(rows[i].step)+'\n'+name+'  '+format(rows[i][key])
       +(score&&num(rows[i].smooth)?'\n对战均值  '+pct(rows[i].smooth):'')
       +(score&&num(rows[i].eval_wr)?'\n最近开发集  '+pct(rows[i].eval_wr):'');
+    if(key==='paired')tip.textContent+='\n对莉镜 v0 得分  '+pct(rows[i].v0Score);
     tip.hidden=false;
     tip.style.left=Math.max(0,Math.min(width-tip.offsetWidth, x(i)<width/2?x(i)+10:x(i)-tip.offsetWidth-10))+'px';
   }
@@ -392,6 +406,13 @@ function stages(d){
   const done=d.state==='finished', idle=d.state==='idle';
   const dev=d.state==='evaluating' && /开发集|扩大复核/.test(s.phase||'');
   const formal=done || (!dev && (step>=total || num(s.plateau_step)));
+  if(s.v0_worker){
+    document.title='莉镜 v0 · '+s.station;
+    document.querySelector('h1').textContent=document.title;
+    document.querySelector('.brand small').textContent='从第 15,000 批续训 · 固定 v9 与自博弈各半';
+    $('formal').querySelector('b').textContent='末次换座评测';
+    $('formal').querySelector('small').textContent='对 v9 与冻结的莉镜 v0 各测 256 局，导出 EMA';
+  }
   const current=formal?2:step<warm||dev&&step===warm?0:1;
   ['distill','ppo','formal'].forEach((id,i)=>{
     const here=!idle&&!done&&i===current;
@@ -410,16 +431,26 @@ function stages(d){
   return formal;
 }
 function render(d){
-  const changed=data?.history!==d.history;
+  const changed=data?.history!==d.history||data?.benchmark?.length!==d.benchmark?.length;
   if(changed)rolling(d.history||[]);
   data=d;
   const s=d.status, active=['running','starting','evaluating'].includes(d.state);
   const done=d.state==='finished', now=Date.now()/1000;
-  const progress=num(s.step)&&s.total_steps>0?Math.min(1,Math.max(0,s.step/s.total_steps)):null;
+  const start=s.experiment_start||0;
+  const progress=num(s.step)&&s.total_steps>start?Math.min(1,Math.max(0,(s.step-start)/(s.total_steps-start))):null;
+  if(s.v0_worker){
+    $('benchmarkPanel').hidden=false;
+    d.benchmark=(d.benchmark||[]).map(r=>({step:r.step,paired:r.score,v0Score:r.v0.score}));
+    const r=d.benchmark.at(-1);
+    put('benchScore',r?'第 '+fmt(r.step)+' 批':'等待评测');
+    put('vs9','● Retaim v9  '+pct(r?.paired));
+    put('vs0','● 莉镜 v0（第 15,000 批）  '+pct(r?.v0Score));
+  }
   $('state').className='pill '+(active||done?'on':d.state==='failed'||d.state==='interrupted'?'bad':d.state==='idle'?'':'wait');
   put('state',states[d.state]||'未知状态');
   const formal=stages(d);
   put('steps',fmt(s.step)+' / '+fmt(s.total_steps));
+  if(start)put('steps',fmt(s.step-start)+' / '+fmt(s.total_steps-start)+' 批 · 总第 '+fmt(s.step)+' 批');
   put('pct',pct(progress));
   $('bar').style.width=(progress||0)*100+'%';
   if(progress!==null)$('progress').setAttribute('aria-valuenow',(progress*100).toFixed(1));
@@ -438,6 +469,7 @@ function render(d){
   if(active && age>60)finish='最近 '+fmt(age)+' 秒未收到新进度';
   put('finish',done?'任务已完成':finish);
   put('games',fmt(s.games)); put('actions',fmt(s.env_steps)); put('sps',fmt(s.sps,1)); put('gpu',fmt(s.gpu_mb));
+  if(start){put('games',fmt(s.games-start*128));put('actions',fmt(s.env_steps-s.base_env_steps));}
   put('gpuModel',d.gpu_model||'NVIDIA 独显');
   put('gpuUtil',num(d.gpu_util_pct)?fmt(d.gpu_util_pct)+'%':'无数据');
   const duel=(d.history||[]).findLast(r=>num(r.win_rate));

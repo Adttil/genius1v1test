@@ -36,3 +36,6 @@ tools/render.py
 tools/preview_diagrams.py
 tests/history/
 *.part
+
+# Per-machine checkpoints and exported inference snapshots
+exchange/
