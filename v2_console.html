@@ -197,6 +197,7 @@ footer { margin-top:18px; gap:5px }
     <div class="frame"><canvas id="bench" tabindex="0" aria-label="换座评测趋势，按左右方向键浏览批次"></canvas><div class="tip" hidden></div></div>
     <div id="scores"></div>
   </div>
+  <p class="note" id="roomNote" hidden></p>
 </section>
 <div class="spread range">
   <h2>训练趋势</h2>
@@ -246,6 +247,8 @@ if(specialist) {
   put('stepLabel','专项批次');
   $('mix').hidden=$('devRange').hidden=false;
   document.querySelector('.benchmark h2').textContent='开发集 · 换座评测';
+  document.querySelector('.benchmark .note').textContent='专项每 100 批只评测'+deck+'对 v9 '+other+'，同一开局交换座位。平局计半分，虚线为 50%，区间为 95% 置信区间。';
+  $('roomNote').hidden=false;
   range='specialist';
   document.querySelector('[data-range="specialist"]').hidden=false;
   document.querySelector('[data-range="specialist"]').setAttribute('aria-pressed','true');
@@ -259,8 +262,7 @@ if(specialist) {
 }
 const opponents = specialist ? [
   [deckKey,deck+' · 对 v9',lyney?gold:blue],
-  [lyney?'ice':'lyney',other+' · 对 v9',lyney?blue:gold],
-  ['v9','对 v9 综合',teal], ['past','对历史策略综合','#8153a2']
+  ['room','雨酱牌综合 · 估算',teal]
 ] : ice ? [
   ['v9','对 v9 综合',teal], ['ice','执冰草 · 对 v9',blue],
   ['lyney','执莉叶林 · 对 v9',gold], ['past','对历史策略综合','#8153a2']
@@ -378,13 +380,12 @@ function showStatus() {
   else $('progress').removeAttribute('aria-valuenow');
   put('steps',fmt(completed)+' / '+fmt(total));
   if(specialist) {
-    const frozenStep=lyney?s.ice_step:s.lyney_step;
     $('stage').hidden=false;
-    put('stage','全程 '+fmt(s.step)+' / '+fmt(s.total_steps)+' 批。专项起点为第 '+fmt(origin)+
-      ' 批，'+other+'冻结在第 '+fmt(frozenStep)+' 批。');
-    document.querySelector('.benchmark .note').textContent='第 '+fmt(origin)+
-      ' 批为专项起点，此后每 100 批评测一次。'+deck+'使用当前模型，'+other+'使用第 '+fmt(frozenStep)+
-      ' 批冻结模型。两副牌分别对战 v9，综合得分各占一半，平局计半分。虚线为 50%，区间为 95% 置信区间。';
+    put('stage','全程 '+fmt(s.step)+' / '+fmt(s.total_steps)+' 批。专项起点为第 '+fmt(origin)+' 批。');
+    const refKey=lyney?'ice':'lyney', refStep=lyney?s.ice_step:s.lyney_step;
+    const refScore=s.reference_score ?? data.benchmarks.find(r=>r.step>origin && num(r[refKey]?.score))?.[refKey].score;
+    put('roomNote','雨酱牌综合按连续挑战同一房主估算。我方赢或平后换牌组，输后保留牌组。平局计半分，无平局时取两侧胜率的调和平均。'+
+      '专项起点后固定引用第 '+fmt(refStep)+' 批'+other+'的开发集得分 '+pct(refScore)+'，起点及此前按当时的双向实测成绩估算。');
     const score=data.best?.[deckKey]?.score;
     $('best').hidden=!num(score);
     if(num(score)) put('best',deck+'专项开发集最高得分 '+pct(score)+' · 第 '+fmt(data.best.step)+
@@ -434,11 +435,11 @@ function showBenchmarks() {
   }));
   for (const [key] of opponents) {
     const last=results.findLast(row=>num(row[key]?.score));
-    if(specialist && key==='past') $('score-past').closest('.score').hidden=!last;
     const result=last?.[key];
     put('score-'+key,pct(result?.score));
     const opponent=key==='past'&&num(last?.past_step)?' · 对第 '+fmt(last.past_step)+' 批':'';
-    put('sample-'+key,last?'第 '+fmt(last.step)+' 批'+opponent+' · '+fmt(result.games)+' 局':'等待评测');
+    const sample=key==='room'?' · 长期胜率':opponent+' · '+fmt(result?.games)+' 局';
+    put('sample-'+key,last?'第 '+fmt(last.step)+' 批'+sample:'等待评测');
     put('interval-'+key,num(result?.lo)&&num(result?.hi)?'区间 '+pct(result.lo)+' – '+pct(result.hi):'');
   }
 }

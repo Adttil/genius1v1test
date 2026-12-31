@@ -222,6 +222,10 @@ class Console:
             data["benchmarks"] = load_json(self.run / "benchmarks.json", [])
             if self.specialist:
                 deck = "lyney" if self.lyney else "ice"
+                from room_score import room_score
+                for row in data["benchmarks"]:
+                    if "room" not in row and all("wins" in row.get(d, {}) for d in ("ice", "lyney")):
+                        row["room"] = room_score(row["ice"], row["lyney"])
                 data["best"] = load_json(self.run / f"best-{deck}.json", None)
             data["gpu_model"] = gpu_model()
             data["gpu_util_pct"] = gpu_utilization()

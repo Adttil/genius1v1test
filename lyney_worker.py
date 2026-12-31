@@ -90,21 +90,17 @@ def make_run(dest):
         def load(name):
             return torch.load(io.BytesIO(z.read(name)), weights_only=True, map_location="cpu")
         ck = load("latest.pt")
-        ice = load("ice-7960.pt")
         pairs = z.read("pairs/7760-v9.json")
         metrics = z.read("metrics.jsonl")
     cfg, stats, original = ck["cfg"], ck["stats"], ck["fingerprint"]
     check(ck["version"] == VERSION and cfg["family"] == "ice" and stats["step"] == START
-          and ck["matches"][-1]["step"] == START and ice["family"] == "ice"
-          and ice["step"] == 7960 and ice["seed"] == cfg["seed"] and ice["fingerprint"] == original,
+          and ck["matches"][-1]["step"] == START,
           "Wrong checkpoint or reference")
     check(dict(original, **{"arena_ice.dll": local["arena_ice.dll"]}) == local,
           "Model, deck or v9 differs from 7760")
     check(ice_summary(json.loads(pairs))["lyney"]["wins"] == ck["matches"][-1]["lyney"]["wins"]
           and json.loads(metrics.splitlines()[-1])["step"] == START, "Mismatched 7760 records")
-    probe = Actor()
-    for state in (ck["learner"]["ema"], ice["actor"]):
-        probe.load_state_dict(state, strict=True)
+    Actor().load_state_dict(ck["learner"]["ema"], strict=True)
     load_teacher(9, "cpu")
     cfg.update(steps=START+3000, specialist_start=START, specialist_deck="lyney",
                forked_from="ice-retry-7760")
@@ -114,7 +110,7 @@ def make_run(dest):
                  updated_at=time.time(), device_name=None, gpu_mb=None, reserved_mb=None, eta_s=None)
     # The training state (including optimizer moments) is unchanged. Only the new
     # experiment's mixed-deck opponents, practice roots and throughput history reset.
-    ck.update(pool={}, review=[], fresh=[], speeds={}, fingerprint=local, ice_actor=ice["actor"])
+    ck.update(pool={}, review=[], fresh=[], speeds={}, fingerprint=local)
     for name in ("pool", "pairs", "candidates"):
         (dest / name).mkdir()
     (dest / "pairs/7760-v9.json").write_bytes(pairs)
@@ -175,8 +171,9 @@ def export(step):
         fp = original["fingerprint"]
     else:
         t = torch.load(RUN/"candidates"/f"{step}.pt", weights_only=True, map_location="cpu")
-        check(t.get("specialist_deck")=="lyney" and t["lyney_step"]==t["step"]==step, "Not a Lyney candidate")
-        actor, seed, fp = t["lyney_actor"], t["seed"], t["fingerprint"]
+        check(t.get("specialist_deck")=="lyney" and t.get("lyney_step",step)==t["step"]==step, "Not a Lyney candidate")
+        actor = t["lyney_actor"] if "lyney_step" in t else t["actor"]
+        seed, fp = t["seed"], t["fingerprint"]
     dev = next(r for r in read(RUN/"benchmarks.json") if r["step"]==step)
     out = ROOT/"exchange/lyney"/f"lyney-{step}.pt"
     out.parent.mkdir(parents=True, exist_ok=True)

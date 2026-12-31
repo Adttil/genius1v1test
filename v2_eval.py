@@ -87,10 +87,20 @@ def ice_summary(rows):
 
 
 class IceBench:
-    """Same seed on both decks, in both seats, for every evaluated policy."""
+    """Paired seats, with one deck for specialist development or both for confirmation."""
 
-    def __init__(self, learner, n=128):
+    def __init__(self, learner, n=128, *, deck=None):
+        if deck not in (None, "ice", "lyney"):
+            raise ValueError("Unknown evaluation deck")
+        self.deck = deck
         self.device = learner.device
+        self.seeds = np.random.default_rng(1400000000).choice(90000000, size=n, replace=False)+1400000000
+        if deck:
+            self.candidate = Runner(lambda x: learner.ema(*x)[0], self.device, half=False)
+            self.lyney = None
+            self.v9 = Runner(lambda x: learner.v9.forward_policy(*x[:4], my_deck_ids=x[4])[0],
+                             self.device, half=False)
+            return
         ice = getattr(learner, "ice_actor", None)
         lyney = getattr(learner, "lyney_actor", None)
         if ice is None:
@@ -105,20 +115,23 @@ class IceBench:
             teacher = load_teacher(9, self.device)
         self.v9 = Runner(lambda x: teacher.forward_policy(*x[:4], my_deck_ids=x[4])[0],
                          self.device, half=False)
-        self.seeds = np.random.default_rng(1400000000).choice(90000000, size=n, replace=False)+1400000000
 
     @torch.no_grad()
     def run(self, bot, check):
-        if bot not in ("v9", "past"):
+        if bot not in ("v9", "past") or self.deck and bot != "v9":
             raise ValueError(f"Unknown ice opponent: {bot}")
         rows = []
         # Keep the CUDA graph's row count fixed, including the last block.
-        size = gcd(32, len(self.seeds))
-        side = np.tile([0, 1, 0, 1], size)
-        ice_seat = np.tile([0, 1, 1, 0], size)
-        our_ice = torch.as_tensor(side == ice_seat, device=self.device)
+        count = 2 if self.deck else 4
+        size = gcd(128 // count, len(self.seeds))
+        side = np.tile([0, 1], size * count // 2)
+        if self.deck:
+            ice_seat = side if self.deck == "ice" else 1-side
+        else:
+            ice_seat = np.tile([0, 1, 1, 0], size)
+            our_ice = torch.as_tensor(side == ice_seat, device=self.device)
         for block in self.seeds.reshape(-1, size):
-            starts = np.repeat(block, 4)
+            starts = np.repeat(block, count)
             with Arena(starts, self.device, ice_seat=ice_seat) as a:
                 turn = 0
                 while a.observe():
@@ -142,4 +155,6 @@ class IceBench:
                 rows.extend(dict(seed=int(seed), seat=int(seat), ice_seat=int(ice),
                                  winner=int(m[1]), actions=int(m[2]), rounds=int(m[4]))
                             for seed, seat, ice, m in zip(starts, side, ice_seat, a.meta, strict=True))
+        if self.deck:
+            return {self.deck: summarize(rows)}, rows
         return ice_summary(rows), rows

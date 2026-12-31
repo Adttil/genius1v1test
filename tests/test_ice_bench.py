@@ -47,6 +47,20 @@ class Table:
 
 class IceTests(unittest.TestCase):
     @patch("v2_eval.Arena", Table)
+    def test_one_sided_development_uses_only_ema_and_v9(self):
+        for deck, slot in (("ice", 0), ("lyney", 1)):
+            def policy(*x):
+                return [torch.nn.functional.one_hot(torch.full((len(x[0]),), slot), 4)]
+            def rival(*x, my_deck_ids):
+                return [torch.nn.functional.one_hot(3-my_deck_ids[:, 0].long(), 4)]
+            learner = SimpleNamespace(ema=policy, device="cpu", v9=SimpleNamespace(forward_policy=rival))
+            score, rows = IceBench(learner, 128, deck=deck).run("v9", lambda: None)
+            self.assertEqual(set(score), {deck})
+            self.assertEqual(len(rows), 256)
+            self.assertEqual(len({(r["seed"],r["seat"]) for r in rows}), 256)
+            self.assertTrue(all((r["seat"]==r["ice_seat"]) == (deck=="ice") for r in rows))
+
+    @patch("v2_eval.Arena", Table)
     def test_specialist_switches_our_actor_by_deck_on_both_seats(self):
         def choose(slot):
             return lambda *x: [torch.nn.functional.one_hot(torch.full((len(x[0]),),slot),4)]

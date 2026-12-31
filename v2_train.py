@@ -82,7 +82,7 @@ class Session:
         self.ice = cfg["family"] == "ice"
         self.specialist = False
         self.deck = None
-        self.frozen = None
+        self.reference = None
         self.cfg, self.fingerprint = cfg, lineage(self.ice)
         self.log = self.path/"metrics.jsonl"
 
@@ -112,15 +112,37 @@ class Session:
             self.specialist = "specialist_start" in self.cfg
             if self.specialist:
                 self.deck = self.cfg.get("specialist_deck", "ice")
-                self.frozen = {"ice": "lyney", "lyney": "ice"}[self.deck]
+                other = {"ice": "lyney", "lyney": "ice"}[self.deck]
                 if state["stats"].get("specialist_deck", "ice") != self.deck:
                     raise ValueError("Specialist deck does not match checkpoint")
+                if not self.ice or state["pool"] or state["stats"]["step"] < self.cfg["specialist_start"]:
+                    raise ValueError("Unexpected specialist checkpoint")
+                from stats import summarize
+                self.reference = json.loads((ROOT/"assets/room-reference.json").read_bytes())[other]
+                if state["stats"][other+"_step"] != self.reference["step"]:
+                    raise ValueError("Unexpected reference checkpoint")
+                state["stats"]["reference_score"] = summarize(self.reference["rows"])["score"]
+                # Earlier checkpoints stored a second policy for dual evaluation.
+                state.pop(other+"_actor", None)
             folder = self.path.name.casefold()
             if folder in ("ice-specialist", "lyney-specialist") and folder != f"{self.deck}-specialist":
                 raise ValueError("The specialist requires its own forked checkpoint")
             self.stats = state["stats"]
             self.elapsed = self.stats["elapsed_s"]
             self.speeds, self.matches = state["speeds"], state["matches"]
+            if self.specialist:
+                from room_score import room_summary, room_score
+                for old in self.matches:
+                    if "room" in old:
+                        continue
+                    archive = self.path/"pairs"/f'{old["step"]}-v9.json'
+                    if archive.exists():
+                        rows = json.loads(archive.read_bytes())
+                        old["room"] = room_summary(
+                            [r for r in rows if r["seat"] == r["ice_seat"]],
+                            [r for r in rows if r["seat"] != r["ice_seat"]])
+                    else:
+                        old["room"] = room_score(old["ice"], old["lyney"])
             self.pool, self.review, self.fresh = state["pool"], state["review"], state["fresh"]
             if self.log.exists():
                 lines = []
@@ -144,14 +166,6 @@ class Session:
         self.stats.update(device_name=torch.cuda.get_device_name(), **self.tr.counts)
         if state is not None:
             self.tr.restore(state["learner"])
-            if self.specialist:
-                import copy
-                if not self.ice or self.pool or self.stats["step"] < self.cfg["specialist_start"]:
-                    raise ValueError("Unexpected specialist checkpoint")
-                name = self.frozen + "_actor"
-                actor = copy.deepcopy(self.tr.ema)
-                actor.load_state_dict(state[name])
-                setattr(self.tr, name, actor)
             if not all((self.folder/f"opponent-{k}.pt").exists() for k in self.pool):
                 raise FileNotFoundError("One or more training opponents missing in pool")
         else:
@@ -163,9 +177,6 @@ class Session:
         state = dict(version=VERSION,cfg=self.cfg,fingerprint=self.fingerprint,
               learner=self.tr.state(),stats=self.stats,pool=self.pool,review=self.review,
               fresh=self.fresh,matches=self.matches,speeds=self.speeds)
-        if self.specialist:
-            name = self.frozen + "_actor"
-            state[name] = getattr(self.tr, name).state_dict()
         write(self.checkpoint,state)
         # Evicted weights can only be retired after the new resume point is durable.
         for file in self.folder.glob("opponent-*.pt"):
@@ -196,15 +207,7 @@ class Session:
         bundle = dict(family=self.cfg["family"], step=self.stats["step"], seed=self.cfg["seed"],
                       actor=self.tr.ema.state_dict(),fingerprint=self.fingerprint)
         if self.specialist:
-            # Live and archive consumers always expect actor=Ice and lyney_actor=Lyney.
             bundle["specialist_deck"] = self.deck
-            bundle[self.deck+"_step"] = self.stats["step"]
-            bundle[self.frozen+"_step"] = self.stats[self.frozen+"_step"]
-            frozen = getattr(self.tr, self.frozen+"_actor").state_dict()
-            if self.deck == "lyney":
-                bundle["lyney_actor"], bundle["actor"] = bundle["actor"], frozen
-            else:
-                bundle["lyney_actor"] = frozen
         return bundle
 
     def export(self):
@@ -237,7 +240,7 @@ class Session:
             if self.bench is None:
                 if self.ice:
                     from v2_eval import IceBench
-                    self.bench = IceBench(self.tr,self.cfg["pairs"])
+                    self.bench = IceBench(self.tr,self.cfg["pairs"],deck=self.deck)
                 else:
                     self.bench = Bench(self.tr,self.cfg["pairs"])
             folder = self.path/"pairs"
@@ -245,7 +248,9 @@ class Session:
             for bot in jobs:
                 self.status("evaluating",f"评测 · {bot}",f'同一批 {self.cfg["pairs"]} 个开局，双方交换座位')
                 score, games = self.bench.run(bot,self.check)
-                if self.ice:
+                if self.specialist:
+                    result.update(score)
+                elif self.ice:
                     result[bot] = score["all"]
                     if bot=="v9":
                         result.update(ice=score["ice"], lyney=score["lyney"])
@@ -256,18 +261,21 @@ class Session:
                 save_json(folder/f"{step}-{bot}.json",games)
         if self.specialist:
             from stats import contrast
+            from room_score import room_summary
             origin = self.cfg["specialist_start"]
             previous = json.loads((folder/f"{origin}-v9.json").read_bytes())
-            def our_games(rows):
-                return [row for row in rows if (row["seat"] == row["ice_seat"]) == (self.deck == "ice")]
-            result[self.deck+"_vs_start"] = contrast(our_games(games),our_games(previous))
-            result[self.frozen+"_step"] = self.stats[self.frozen+"_step"]
-            # Publish the exact two policies before exposing this score to the watcher.
+            before = [row for row in previous if (row["seat"] == row["ice_seat"]) == (self.deck == "ice")]
+            result[self.deck+"_vs_start"] = contrast(games, before)
+            other = "lyney" if self.deck == "ice" else "ice"
+            rows = {self.deck: games, other: self.reference["rows"]}
+            result["room"] = room_summary(rows["ice"], rows["lyney"])
+            result["reference"] = dict(deck=other, step=self.reference["step"])
             write(self.path/"candidates"/f"{step}.pt",self.policy_bundle())
         self.matches.append(result)
         save_json(self.path/"benchmarks.json",self.matches)
         self.measure("benchmark",time.monotonic()-start)
-        print("Paired dev",step,[(op,result[op]["score"]) for op in jobs],flush=True)
+        keys = [self.deck, "room"] if self.specialist else jobs
+        print("Paired dev",step,[(op,result[op]["score"]) for op in keys],flush=True)
 
     def measure(self, key, dur):
         old = self.speeds.get(key,dur)

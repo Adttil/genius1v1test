@@ -114,7 +114,9 @@ class Learner:
         self.belief = make_belief().to(device)
         self.aux = nn.Linear(256, 38).to(device)
         self.ema = copy.deepcopy(self.actor).requires_grad_(False).eval()
-        self.past = copy.deepcopy(self.ema)
+        if not self.specialist:
+            self.past = copy.deepcopy(self.ema)
+            self.fixed = Runner(lambda x: self.past(*x)[0], device)
         self.loaded = None
         self.opt = torch.optim.AdamW([
             {"params": [*self.actor.parameters(), *self.aux.parameters()]},
@@ -122,7 +124,6 @@ class Learner:
             fused=device == "cuda", lr=cfg["lr"], weight_decay=.01, eps=1e-5)
         self.predict = Runner(lambda x: self.actor(*x)[:2], device)
         self.value = Runner(lambda x: self.critic(*x), device)
-        self.fixed = Runner(lambda x: self.past(*x)[0], device)
         if self.specialist:
             from policy import load_teacher
             self.v9 = load_teacher(9, device)
