@@ -1,0 +1,693 @@
+<!doctype html>
+<html lang="zh-CN" data-family="v2">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>莉镜 v2 · 训练控制台</title>
+<style>
+:root {
+  --ink:#122e35; --sub:#546d73; --teal:#007962; --line:#dce6e5;
+  --blue:#3c61bc; --gold:#b05a11; --bad:#b02b26;
+}
+* { box-sizing:border-box }
+body { margin:0; background:#f3f6f6; color:var(--ink); font:14px/1.55 "Segoe UI","Microsoft YaHei",sans-serif; font-variant-numeric:tabular-nums }
+h1,h2,h3,p,dl,dd { margin:0 }
+h1 { font-size:23px; line-height:1.3; letter-spacing:.02em }
+h2 { font-size:17px }
+h3 { font-size:15px }
+small,.note,dt,footer { font-size:12px; color:var(--sub) }
+b,strong,dd { font-weight:600 }
+main { max-width:1216px; margin:auto; padding:0 28px 24px }
+header,.row,.spread,button,.tabs,footer { display:flex; align-items:center; gap:12px }
+header,.spread,footer { justify-content:space-between }
+header { padding:24px 0 20px }
+header svg { width:44px; height:44px }
+#run { font:12px "Cascadia Mono",Consolas,monospace; color:var(--sub) }
+button,select,summary { font:inherit; cursor:pointer; color:inherit }
+button,select { border-radius:9px; border:1px solid var(--line); background:white }
+button { justify-content:center; font-weight:600; padding:9px 17px; gap:8px }
+button:disabled { opacity:.55; cursor:wait }
+button:hover:enabled,select:hover { border-color:var(--teal) }
+:focus-visible { outline:3px solid #61ade6; outline-offset:3px }
+#action { min-width:127px; color:var(--teal); border-color:#a3cfc1 }
+#action.play { background:var(--teal); color:white; border-color:var(--teal) }
+#action.play:hover:enabled { background:#006150 }
+#action::before { content:""; height:12px; width:4px; border:solid currentColor; border-width:0 4px }
+#action.play::before { height:0; width:0; border-width:6px 0 6px 10px; border-color:transparent transparent transparent currentColor }
+[hidden] { display:none!important }
+.card { background:white; border-radius:15px; border:1px solid var(--line); margin-bottom:16px; box-shadow:0 2px 4px #16393504 }
+.overview { display:grid; grid-template-columns:1.8fr 1fr; gap:22px 32px; padding:22px 26px 18px }
+.overview>div { min-width:0 }
+.badge { color:var(--sub); font-weight:600; background:#edf2f3; padding:4px 11px; font-size:12px; border-radius:16px; white-space:nowrap }
+.badge:before,#connection:before { display:inline-block; content:""; width:7px; height:7px; border-radius:50%; background:currentColor; margin-right:7px; vertical-align:2px }
+.on { color:var(--teal); background:#def6ed }
+.wait { color:#895009; background:#fff1d2 }
+.bad,#error { color:var(--bad); background:#ffe9e4 }
+#error { margin-bottom:16px; padding:12px 18px; border-radius:10px; overflow-wrap:anywhere }
+#phase,#message,#device { overflow-wrap:anywhere }
+#percent { font-size:30px; color:var(--teal); letter-spacing:-.04em; line-height:1.25 }
+#progress { height:9px; border-radius:8px; background:#e8efee; margin:16px 0 10px; overflow:hidden }
+#bar { background:linear-gradient(90deg,#007761,#17ab8c); width:0; height:100%; border-radius:8px }
+#message { margin-top:6px; color:var(--sub); font-size:13px }
+.clock { display:grid; grid-template-columns:1fr 1fr; gap:12px; padding-left:32px; border-left:1px solid var(--line); align-content:center }
+.clock p,.hardware { grid-column:1/-1 }
+.clock b { display:block; font-size:22px; margin-top:4px; letter-spacing:-.025em }
+.hardware { border-top:1px solid var(--line); padding-top:14px }
+.hardware,.tabs,footer { flex-wrap:wrap }
+.hardware .row { flex-wrap:wrap; gap:4px 16px }
+.hardware svg { height:18px; width:18px; vertical-align:-4px; margin-right:5px }
+.stats,.details { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); padding:17px 0 }
+.stats>div,.details>div { padding:0 20px; border-left:1px solid var(--line); min-width:0 }
+.stats>div:first-child,.details>div:nth-child(6n+1) { border-left:0 }
+.stats dd { font-size:clamp(18px,2vw,24px); letter-spacing:-.025em; margin-top:3px }
+.details { row-gap:15px }
+.details dd { font-size:15px; overflow-wrap:anywhere }
+.benchmark { padding:19px 24px 14px }
+.benchmark .note { margin-top:4px }
+.comparison { display:grid; grid-template-columns:minmax(0,1fr) 265px; gap:28px; margin-top:14px; align-items:center }
+#scores { display:grid; gap:10px }
+.score { border-left:3px solid var(--color); padding-left:12px }
+.score b { font-size:13px }
+.score strong { color:var(--color); font-size:20px }
+.score small { display:block }
+.comparison canvas { height:218px }
+[data-family=ice] .comparison canvas { height:300px }
+#stage { font-size:13px; color:var(--teal); margin-top:8px }
+.range { margin:24px 0 12px }
+.tabs { border-radius:9px; background:#e6edec; padding:3px; gap:2px }
+.tabs button { border:0; background:none; font-size:12px; font-weight:500; padding:5px 12px; color:var(--sub); border-radius:7px }
+.tabs button[aria-pressed=true] { color:var(--ink); background:white; box-shadow:0 1px 3px #102d3217 }
+.plots { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:16px }
+.plot { padding:17px 20px 12px; min-width:0 }
+.plot .spread { gap:8px; flex-wrap:wrap; min-height:32px }
+.plot .note { margin:5px 0 10px }
+.plot strong { font-size:21px; letter-spacing:-.02em }
+select { padding:4px 8px; font-size:13px }
+.frame { position:relative; min-width:0 }
+canvas { display:block; width:100%; height:154px; touch-action:pan-y }
+.tip { position:absolute; top:4px; background:#123238f5; color:white; padding:7px 12px; border-radius:8px; line-height:1.8; white-space:pre-line; font-size:12px; pointer-events:none; box-shadow:0 2px 6px #122c301a; max-width:100% }
+details { padding:15px 0 0 }
+summary { padding:0 22px 15px; font-weight:600 }
+details[open] summary { border-bottom:1px solid var(--line) }
+footer { margin-top:18px; gap:5px }
+@media(max-width:950px) {
+  main { padding:0 16px 20px }
+  .overview { grid-template-columns:1.4fr 1fr; padding:19px }
+  .stats,.details { grid-template-columns:repeat(3,minmax(0,1fr)); row-gap:13px }
+  .stats>div:nth-child(3n+1),.details>div:nth-child(3n+1) { border-left:0 }
+  .clock { padding-left:20px }
+  .clock b { font-size:19px }
+}
+@media(max-width:760px) {
+  .overview,.comparison,.plots { grid-template-columns:minmax(0,1fr) }
+  .overview,.comparison { gap:15px }
+  .clock { padding:13px 0 0; border-left:0; border-top:1px solid var(--line); gap:6px }
+  .hardware { gap:7px }
+  #scores { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  [data-family=ice] #scores { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  [data-family=ice] .comparison canvas { height:205px }
+  .score { padding-left:9px }
+  .score .spread { display:block }
+  .score strong { display:block }
+}
+@media(max-width:530px) {
+  main { padding:0 11px 22px }
+  header { padding:17px 2px }
+  header svg { width:35px; height:35px }
+  h1 { font-size:20px }
+  #action { min-width:0; padding:8px 12px; font-size:13px }
+  .overview,.benchmark,.plot { padding:15px }
+  .overview .spread { flex-wrap:wrap; gap:4px }
+  #percent { font-size:24px }
+  .stats>div,.details>div { padding:0 10px }
+  .details dd { font-size:14px }
+  .stats dd { font-size:clamp(14px,4.4vw,18px) }
+  .comparison canvas { height:170px }
+  #scores,[data-family=ice] #scores { grid-template-columns:1fr }
+  .score .spread { display:flex }
+  .score strong { font-size:17px }
+  .score small { display:inline; margin-right:7px }
+  .range { flex-wrap:wrap; gap:6px }
+  .tabs button { padding:5px 8px }
+  .card { margin-bottom:12px }
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="row">
+    <svg viewBox="0 0 44 44" fill="none" aria-hidden="true">
+      <rect width="44" height="44" rx="12" fill="#007762"/>
+      <path d="m19 7-12 15 12 15V7Z" fill="#95f0d4"/>
+      <path d="m25 7 12 15-12 15V7Z" fill="#fff"/>
+      <path d="M7 22h12v15L7 22Zm18-15v15h12L25 7Z" fill="#48ba9e"/>
+    </svg>
+    <div><h1>莉镜 v2</h1><span id="run">训练控制台</span></div>
+  </div>
+  <button id="action" class="play" disabled>连接中</button>
+</header>
+<p id="error" role="alert" hidden></p>
+<section class="card overview" aria-label="训练进度">
+  <div>
+    <div class="spread">
+      <div class="row"><span id="state" role="status" class="badge">连接中</span><b id="phase"></b></div>
+      <strong id="percent">—</strong>
+    </div>
+    <div id="progress" role="progressbar" aria-label="完成比例"><div id="bar"></div></div>
+    <div class="spread"><span><span id="stepLabel">更新批次</span>　<b id="steps">—</b></span><small id="updated"></small></div>
+    <p id="stage" hidden></p>
+    <p class="note" id="mix" hidden></p>
+    <p id="message"></p>
+    <p class="note" id="review" hidden></p>
+  </div>
+  <div class="clock">
+    <div><small>累计用时</small><b id="elapsed">—</b></div>
+    <div><small>预计剩余</small><b id="eta">—</b></div>
+    <p class="note" id="finish"></p>
+    <p class="note" id="distillEta" hidden></p>
+  </div>
+  <div class="spread hardware">
+    <div class="row">
+      <b><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3"/></svg><span id="device">等待设备信息</span></b>
+      <span class="note" id="gpu"></span>
+    </div>
+    <span class="note" id="checkpoint"></span>
+  </div>
+</section>
+<dl class="card stats" aria-label="训练统计">
+  <div><dt>已完成对局</dt><dd id="games">—</dd></div>
+  <div><dt>累计行动</dt><dd id="env_steps">—</dd></div>
+  <div><dt>行动 / 秒</dt><dd id="sps">—</dd></div>
+  <div><dt>每批耗时 · 秒</dt><dd id="iteration_s">—</dd></div>
+  <div><dt>本批样本</dt><dd id="samples">—</dd></div>
+  <div><dt>本批分支决策点</dt><dd id="branches">—</dd></div>
+</dl>
+<section class="card benchmark">
+  <div class="spread">
+    <h2>开发集得分率</h2>
+    <div class="tabs" id="devRange" aria-label="开发集趋势范围" hidden>
+      <button data-dev="specialist" aria-pressed="true">专项</button>
+      <button data-dev="all" aria-pressed="false">全程</button>
+    </div>
+  </div>
+  <p class="note">相同开局交换座位，平局各得半分。虚线为 50% 平分线，每个对手分别列出最近一次评测及 95% 置信区间。</p>
+  <p class="note" id="best" hidden></p>
+  <div class="comparison">
+    <div class="frame"><canvas id="bench" tabindex="0" aria-label="换座评测趋势，按左右方向键浏览批次"></canvas><div class="tip" hidden></div></div>
+    <div id="scores"></div>
+  </div>
+</section>
+<div class="spread range">
+  <h2>训练趋势</h2>
+  <div class="tabs" aria-label="训练趋势范围">
+    <button data-range="specialist" aria-pressed="false" hidden>专项</button>
+    <button data-range="120" aria-pressed="false">近 120 批</button>
+    <button data-range="600" aria-pressed="false">近 600 批</button>
+    <button data-range="all" aria-pressed="true">全程</button>
+  </div>
+</div>
+<div class="plots" id="plots"></div>
+<details class="card" open>
+  <summary>最近一批与模型参数</summary>
+  <dl class="details" id="details"></dl>
+</details>
+<footer><span id="connection">正在连接本机服务</span><span>关闭页面不会停止训练</span></footer>
+</main>
+<script>
+'use strict';
+
+const $ = id => document.getElementById(id);
+const put = (id, value) => { $(id).textContent = value; };
+const num = Number.isFinite;
+const fmt = (x, d=0) => num(x) ? x.toLocaleString('zh-CN',{maximumFractionDigits:d}) : '—';
+const pct = x => num(x) ? (100*x).toFixed(1)+'%' : '—';
+const metric = x => !num(x) ? '—' : x && Math.abs(x)<.0001 ? x.toExponential(2) : x.toFixed(4);
+const duration = n => !num(n) || n<0 ? '—' :
+  [Math.floor(n/3600),Math.floor(n/60)%60,Math.floor(n)%60].map(x=>String(x).padStart(2,'0')).join(':');
+const timestamp = n => new Date(n*1000).toLocaleString('zh-CN',
+  {month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+const teal='#007962', blue='#3c61bc', gold='#b05a11';
+const states = {
+  idle:'等待启动', starting:'启动中', running:'训练中', evaluating:'评测中',
+  pausing:'正在暂停', paused:'已暂停', interrupted:'意外中断', error:'训练出错', finished:'已完成'
+};
+let data, rows=[], recent=[], bench=[], range='all', cursor='', pending=false, timer;
+const ice=document.documentElement.dataset.family==='ice';
+const specialist=document.documentElement.hasAttribute('data-specialist');
+const lyney=document.documentElement.dataset.specialist==='lyney';
+const deckKey=lyney?'lyney':'ice';
+const deck=lyney?'莉叶林':'冰草', other=lyney?'冰草':'莉叶林';
+let devRange=specialist?'specialist':'all';
+if(specialist) {
+  document.title=deck+'专项 · 训练控制台';
+  document.querySelector('h1').textContent=deck+'专项 · 对 v9 '+other;
+  put('mix','专项训练只执'+deck+'，100% 对战冻结的 v9 '+other+'。');
+  put('stepLabel','专项批次');
+  $('mix').hidden=$('devRange').hidden=false;
+  document.querySelector('.benchmark h2').textContent='开发集 · 换座评测';
+  range='specialist';
+  document.querySelector('[data-range="specialist"]').hidden=false;
+  document.querySelector('[data-range="specialist"]').setAttribute('aria-pressed','true');
+  document.querySelector('[data-range="all"]').setAttribute('aria-pressed','false');
+} else if(ice) {
+  document.title='冰莉 · 训练控制台';
+  document.querySelector('h1').textContent='冰莉 · 冰草对莉叶林';
+  document.querySelector('.benchmark h2').textContent='双向换座评测';
+  document.querySelector('.benchmark .note').textContent=
+    '执冰草与执莉叶林分别对战 v9 的另一副牌。综合得分按两副牌各占一半计算，平局计半分。虚线为 50%，单副牌的胜率受对阵影响。区间为 95% 置信区间。';
+}
+const opponents = specialist ? [
+  [deckKey,deck+' · 对 v9',lyney?gold:blue],
+  [lyney?'ice':'lyney',other+' · 对 v9',lyney?blue:gold],
+  ['v9','对 v9 综合',teal], ['past','对历史策略综合','#8153a2']
+] : ice ? [
+  ['v9','对 v9 综合',teal], ['ice','执冰草 · 对 v9',blue],
+  ['lyney','执莉叶林 · 对 v9',gold], ['past','对历史策略综合','#8153a2']
+] : [
+  ['v9','Retaim v9',teal], ['v0','莉镜 v0',blue], ['past','同系历史模型',gold]
+];
+const details = [
+  ['policy_loss','策略损失'], ['value_loss','价值损失'], ['critic_loss','评估器损失'],
+  ['q_loss','Q 损失'], ['branch_loss','分支损失'], ['boost','Q 混合权重',pct],
+  ['entropy','策略熵'], ['kl','KL 散度'], ['grad_norm','梯度范数'], ['lr','学习率'],
+  ['mean_actions','局均行动',x=>fmt(x,1)], ['mean_rounds','局均回合',x=>fmt(x,1)],
+  ['params','总参数',fmt], ['actor_params','策略网络',fmt], ['critic_params','评估网络',fmt],
+  ['belief_params','信念网络',fmt], ['seed','随机种子',String], ['pid','进程编号',String]
+];
+for (const [key,label] of details) {
+  $('details').insertAdjacentHTML('beforeend','<div><dt>'+label+'</dt><dd id="d-'+key+'">—</dd></div>');
+}
+for (const [key,label,color] of opponents) {
+  $('scores').insertAdjacentHTML('beforeend','<div class="score" style="--color:'+color+'">'+
+    '<div class="spread"><b>'+label+'</b><strong id="score-'+key+'">—</strong></div>'+
+    '<small id="sample-'+key+'"></small><small id="interval-'+key+'"></small></div>');
+}
+// The selectable metrics use independent axes because their magnitudes differ.
+const metrics = {
+  distill_loss:['蒸馏 KL','与 v9 行动概率分布的差异，越低越接近',metric],
+  agreement:['首选行动一致率','与 v9 选择相同首选行动的比例，仅用于跟踪蒸馏进度',pct],
+  train_wr:['训练相对得分','对冻结历史模型的得分，浅色为单批，深色为近 100 个对战批均值',pct],
+  belief_nll:['信念网络 NLL','对隐藏信息的训练负对数似然，越低表示预测越准',metric],
+  loss:['策略网络总损失','包含策略、价值、Q、辅助预测和正则项',metric],
+  aux_loss:['辅助损失','预测对手手牌与骰子的辅助损失',metric],
+  policy_loss:['策略损失','策略网络的动作选择损失',metric],
+  value_loss:['价值损失','策略网络的局面价值预测损失',metric],
+  critic_loss:['评估器损失','独立评估网络的训练损失',metric],
+  q_loss:['Q 损失','各行动的预期回报预测损失',metric],
+  branch_loss:['分支损失','成对推演得到的辅助行动价值损失，仅统计实际推演的批次',metric],
+  branch_flip:['分支结果差异率','从同一局面尝试两个行动后，最终得分不同的比例',pct],
+  boost:['Q 混合权重','使用 Expected SARSA 的权重，其余为 GAE',pct],
+  entropy:['策略熵','数值越大，行动概率分布越分散',metric],
+  kl:['KL 散度','策略更新前后的分布变化',metric],
+  grad_norm:['梯度范数','本批更新的梯度大小',metric],
+  lr:['学习率','本批优化器使用的学习率',metric],
+  sps:['行动 / 秒','每秒模拟的行动数',x=>fmt(x,1)],
+  iteration_s:['每批耗时','训练一批所用时间，单位为秒',x=>fmt(x,2)],
+  gpu_mb:['训练显存','训练进程预留显存峰值，单位为 MiB',x=>fmt(x,1)]
+};
+const panels = [
+  ['train_wr'], ['belief_nll'], ['loss','policy_loss','value_loss','critic_loss','aux_loss'],
+  ['q_loss','branch_loss','branch_flip','boost'], ['entropy','kl','grad_norm','lr'], ['sps','iteration_s','gpu_mb']
+];
+if(specialist) metrics.train_wr=[deck+'训练得分','仅统计专项'+deck+'对冻结 v9 的得分。浅色为单批，深色为近 100 批均值。',pct];
+if(ice) panels.unshift(['distill_loss'],['agreement']);
+for (const [index,keys] of panels.entries()) {
+  const title = keys.length===1 ? '<h3>'+metrics[keys[0]][0]+'</h3>' :
+    '<select aria-label="选择趋势指标">'+keys.map(key=>'<option value="'+key+'">'+metrics[key][0]+'</option>').join('')+'</select>';
+  const card=document.createElement('section');
+  card.className='plot card';
+  card.innerHTML='<div class="spread">'+title+'<strong></strong></div><p class="note"></p>'+
+    '<div class="frame"><canvas tabindex="0"></canvas><div class="tip" hidden></div></div>';
+  $('plots').append(card);
+  const canvas=card.querySelector('canvas');
+  canvas.key=keys[0];
+  canvas.color=[...(ice?[blue,teal]:[]),teal,blue,blue,teal,gold,blue][index];
+  const select=card.querySelector('select');
+  if(select) select.onchange=()=>{canvas.selection=null; canvas.key=select.value; redraw();};
+}
+for (const button of document.querySelectorAll('[data-range]')) {
+  button.onclick=()=>{
+    range=button.dataset.range;
+    for (const canvas of document.querySelectorAll('.plot canvas')) canvas.selection=null;
+    for (const item of button.parentNode.children) item.setAttribute('aria-pressed',String(item===button));
+    redraw();
+  };
+}
+for (const button of document.querySelectorAll('[data-dev]')) {
+  button.onclick=()=>{
+    devRange=button.dataset.dev;
+    $('bench').selection=null;
+    for (const item of button.parentNode.children) item.setAttribute('aria-pressed',String(item===button));
+    if(data) { showBenchmarks(); redraw(); }
+  };
+}
+
+function showStatus() {
+  const {status:s,state,checkpoint,can_pause,can_resume}=data;
+  const failed=['interrupted','error'].includes(state);
+  const paused=state==='paused';
+  const active=['running','evaluating','starting'].includes(state);
+  const done=state==='finished';
+  const fresh=state==='idle';
+  const first=state==='starting';
+  const waiting=state==='pausing';
+  const missing=specialist && !checkpoint && !active && !waiting;
+  put('run',data.run);
+  if (ice && data.run==='ice-retry') document.title='冰莉 · 第 960 批分支';
+  put('state',states[state] || state);
+  $('state').className='badge '+(failed?'bad':paused||waiting?'wait':active||done?'on':'');
+  put('phase',first?'加载模型与环境':failed||paused||waiting||done?'':s.phase || s.mode || '');
+  if(specialist && state==='running') put('phase',deck+' · 对 v9');
+  const message=missing?'未找到专项断点 latest.pt。请先准备专项分支，再继续训练。':
+    waiting?'已提交暂停请求，等待保存最近一个完整批次。':
+    state==='interrupted'?'训练进程已退出，请在训练目录查看 train.log。'+(checkpoint?'可从最近的检查点恢复。':'还没有检查点，重新启动将从头训练。'):
+    first?'正在初始化，请稍候。':fresh?checkpoint?'检测到检查点，可以继续训练。':'启动后将开始新一轮训练。':
+    paused?s.message || (checkpoint?'已保存检查点，可以继续训练。':'没有找到检查点，请检查训练目录。'):
+    s.message || (failed?'请在训练目录查看 train.log。':'');
+  put('message',message);
+  $('message').hidden=!message;
+  put('review',data.review || '');
+  $('review').hidden=!data.review;
+  const origin=specialist?s.specialist_start:0;
+  const completed=s.step-origin, total=s.total_steps-origin;
+  const fraction=num(completed)&&total>0 ? Math.max(0,Math.min(1,completed/total)):null;
+  put('percent',num(fraction) ? (100*fraction).toFixed(fraction===1 ? 0:2)+'%' : '—');
+  $('bar').style.width=100*fraction+'%';
+  if(num(fraction)) $('progress').setAttribute('aria-valuenow',String(100*fraction));
+  else $('progress').removeAttribute('aria-valuenow');
+  put('steps',fmt(completed)+' / '+fmt(total));
+  if(specialist) {
+    const frozenStep=lyney?s.ice_step:s.lyney_step;
+    $('stage').hidden=false;
+    put('stage','全程 '+fmt(s.step)+' / '+fmt(s.total_steps)+' 批。专项起点为第 '+fmt(origin)+
+      ' 批，'+other+'冻结在第 '+fmt(frozenStep)+' 批。');
+    document.querySelector('.benchmark .note').textContent='第 '+fmt(origin)+
+      ' 批为专项起点，此后每 100 批评测一次。'+deck+'使用当前模型，'+other+'使用第 '+fmt(frozenStep)+
+      ' 批冻结模型。两副牌分别对战 v9，综合得分各占一半，平局计半分。虚线为 50%，区间为 95% 置信区间。';
+    const score=data.best?.[deckKey]?.score;
+    $('best').hidden=!num(score);
+    if(num(score)) put('best',deck+'专项开发集最高得分 '+pct(score)+' · 第 '+fmt(data.best.step)+
+      ' 批 · best-'+deckKey+'.pt');
+  } else if(ice) {
+    const n=s.distill_steps;
+    const showEta=s.step<n && num(s.distill_eta_s);
+    $('distillEta').hidden=!showEta;
+    if(showEta) put('distillEta','其中蒸馏剩余约 '+duration(s.distill_eta_s)+'，强化阶段用时暂为估算');
+    $('stage').hidden=false;
+    put('stage',num(n) && num(s.total_steps)?
+      'v9 蒸馏　'+fmt(Math.min(s.step,n))+' / '+fmt(n)+' 批　　自主强化　'+
+      fmt(Math.max(0,s.step-n))+' / '+fmt(s.total_steps-n)+' 批':
+      '冰草 4.0 改 × 严傀莉叶林　先蒸馏 v9，随后自主强化');
+  }
+  put('updated',num(s.updated_at)?'更新于 '+timestamp(s.updated_at):'');
+  put('elapsed',duration(s.elapsed_s));
+  put('eta',duration(done?0:s.eta_s));
+  put('finish',done?'已完成全部训练':paused||failed?'预计剩余时间保留上次估算':
+    active && num(s.eta_s) && num(s.updated_at)?'预计完成于 '+timestamp(s.updated_at+s.eta_s):'等待进度估计');
+  put('device',s.device_name || data.gpu_model || '等待设备信息');
+  put('gpu',[num(data.gpu_util_pct)?'整卡利用率 '+fmt(data.gpu_util_pct)+'%':'',
+    num(s.reserved_mb)?'当前预留 '+fmt(s.reserved_mb,1)+' MiB':'',
+    num(s.gpu_mb)?'预留显存峰值 '+fmt(s.gpu_mb,1)+' MiB':''].filter(Boolean).join('　'));
+  put('checkpoint',(s.ppo_epochs>0?'最近一批 PPO 更新 '+s.ppo_epochs+' 轮　':'')+
+    (num(s.practice_total)?'累计推演 '+fmt(s.practice_total)+' 个决策点　':'')+
+    (checkpoint?'可用检查点 · latest.pt':'尚无检查点'));
+  for (const key of ['games','env_steps','samples','branches','sps','iteration_s']) put(key,fmt(s[key],2));
+  for (const [key,,format=metric] of details) {
+    const blank=key==='branch_loss' && s.branches===0;
+    put('d-'+key,num(s[key]) && !blank ? format(s[key]) : '—');
+  }
+  const play=can_resume || paused || failed || fresh;
+  $('action').classList.toggle('play',play);
+  $('action').hidden=done;
+  $('action').disabled=pending || !(can_resume || can_pause);
+  $('action').dataset.action=play?'resume':'pause';
+  put('action',missing?'缺少断点':waiting?'等待保存':play?checkpoint?'继续训练':failed?'重新训练':'开始训练':'保存并暂停');
+  put('connection','已连接本机 · 每 2 秒刷新');
+}
+
+function showBenchmarks() {
+  const results=devRange==='all'?data.benchmarks:data.benchmarks.filter(r=>r.step>=data.status.specialist_start);
+  bench=results.map(row=>({
+    step:row.step,past_step:row.past_step,
+    ...Object.fromEntries(opponents.map(([key])=>[key,row[key]?.score]))
+  }));
+  for (const [key] of opponents) {
+    const last=results.findLast(row=>num(row[key]?.score));
+    if(specialist && key==='past') $('score-past').closest('.score').hidden=!last;
+    const result=last?.[key];
+    put('score-'+key,pct(result?.score));
+    const opponent=key==='past'&&num(last?.past_step)?' · 对第 '+fmt(last.past_step)+' 批':'';
+    put('sample-'+key,last?'第 '+fmt(last.step)+' 批'+opponent+' · '+fmt(result.games)+' 局':'等待评测');
+    put('interval-'+key,num(result?.lo)&&num(result?.hi)?'区间 '+pct(result.lo)+' – '+pct(result.hi):'');
+  }
+}
+
+const inSpecialist=row=>row.step>(row.specialist_start ?? data.status.specialist_start);
+function updateHistory() {
+  if (!data.history_start) { rows=[]; recent=[]; }
+  for (const row of data.history) {
+    // Pre-fork scores cover both decks. Exclude them from the single-deck average.
+    if(num(row.train_wr) && (!specialist || inSpecialist(row))) {
+      recent.push(row.train_wr);
+      if(recent.length>100) recent.shift();
+      row.average=recent.reduce((a,b)=>a+b,0)/recent.length;
+    }
+    rows.push(row);
+  }
+  cursor=data.history_cursor;
+}
+
+// Keep the extrema of dense batches. The cursor still visits every measured point.
+function compress(points,key,width) {
+  const stride=Math.ceil(points.length / width);
+  if(stride<=2) return points;
+  const out=[];
+  for(let i=0;i<points.length;i+=stride) {
+    const end=Math.min(i+stride,points.length);
+    let lo=i,hi=i;
+    for(let j=i+1;j<end;j++) {
+      if(points[j][key]<points[lo][key]) lo=j;
+      if(points[j][key]>points[hi][key]) hi=j;
+    }
+    out.push(points[i],points[Math.min(lo,hi)],points[Math.max(lo,hi)],points[end-1]);
+  }
+  return out;
+}
+
+function plot(canvas,source,series,format,empty) {
+  const ctx=canvas.getContext('2d');
+  const w=canvas.clientWidth, h=canvas.clientHeight, scale=window.devicePixelRatio || 1;
+  const small=w<380, right=w-13, top=10, bottom=h-26;
+  const percent=format===pct;
+  const left=percent?42:55;
+  const tip=canvas.nextElementSibling;
+  const benchmark=canvas.id==='bench';
+  const points=source.filter(r=>series.some(([key])=>num(r[key])));
+  canvas.width=Math.round(w*scale); canvas.height=Math.round(h*scale);
+  ctx.scale(scale,scale);
+  ctx.font='11px "Segoe UI","Microsoft YaHei",sans-serif';
+  ctx.textBaseline='middle';
+  ctx.lineJoin='round';
+  ctx.lineCap='round';
+  tip.hidden=true;
+  canvas.onpointermove=canvas.onkeydown=canvas.onpointerleave=canvas.onblur=null;
+  if (!points.length) {
+    ctx.fillStyle='#f5f8f8';
+    ctx.fillRect(0,0,w,h-8);
+    ctx.textAlign='center';
+    ctx.fillStyle='#61777a';
+    ctx.font='13px "Microsoft YaHei",sans-serif';
+    ctx.fillText(empty,w/2,h/2-5);
+    return;
+  }
+  let min=percent ? .5 : Infinity,max=percent ? .5 : -Infinity;
+  const curves=series.map(([key,label,color])=>{
+    const valid=points.filter(r=>num(r[key]));
+    for(const r of valid) {
+      min=Math.min(r[key],min);
+      max=Math.max(r[key],max);
+    }
+    return {key,color,trace:compress(valid,key,w)};
+  });
+  if(percent) {
+    const spread=Math.min(.5,Math.max(.1,Math.ceil((Math.max(.5-min,max-.5)+.025)*10)/10));
+    min=.5-spread; max=.5+spread;
+  } else {
+    const margin=(max-min)*.1 || Math.abs(max)*.08 || .01;
+    min-=margin; max+=margin;
+  }
+  const start=source[0].step, end=source.at(-1).step;
+  const x=step=>start===end?(left+right)/2:left+(right-left)*(step-start)/(end-start);
+  const y=value=>bottom-(bottom-top)*(value-min)/(max-min);
+  const tick=value=>{
+    if (percent) return Math.round(value*100)+'%';
+    const n=Math.max(0,Math.ceil(-Math.log10((max-min)/4))+1);
+    return Math.abs(value)>=10000 || n>5 ? value.toExponential(1) : value.toFixed(n);
+  };
+  const line=(x1,y1,x2,y2,color)=>{
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);
+    ctx.strokeStyle=color;ctx.lineWidth=1;ctx.stroke();
+  };
+  const dot=(a,b,color,radius)=>{
+    ctx.beginPath();ctx.arc(a,b,radius,0,2*Math.PI);ctx.fillStyle=color;ctx.fill();
+  };
+  function draw() {
+    ctx.clearRect(0,0,w,h);
+    ctx.fillStyle='#5a7278';
+    ctx.textAlign='right';
+    for(let i=0;i<=4;i++) {
+      const value=min+(max-min)*i/4;
+      const base=percent && i===2;
+      if(base) ctx.setLineDash([5,4]);
+      line(left,y(value),right,y(value),base?'#93a9ab':'#e5edec');
+      ctx.setLineDash([]);
+      ctx.fillText(tick(value),left-8,y(value),left-9);
+    }
+    const intervals=Math.min(end-start,small?2:4);
+    for(let i=0;i<=intervals;i++) {
+      const step=intervals?Math.round(start+(end-start)*i/intervals):start;
+      ctx.textAlign=i && i===intervals?'right':'center';
+      ctx.fillText(fmt(step),x(step),h-10);
+    }
+    const boundaries=ice?[[data?.status.distill_steps,'自主强化 →'],[data?.status.specialist_start,deck+'专项 →']]:[];
+    for(const [boundary,label] of boundaries) {
+      if(!(boundary>start && boundary<end)) continue;
+      ctx.setLineDash([3,4]);
+      line(x(boundary),top,x(boundary),bottom,'#879597');
+      ctx.setLineDash([]);
+      if(benchmark && x(boundary)+75<right){
+        ctx.textAlign='left';
+        ctx.fillText(label,x(boundary)+5,top+7);
+      }
+    }
+    for(const {key,color,trace} of curves) {
+      if(!trace.length) continue;
+      ctx.beginPath();
+      for(const point of trace) ctx.lineTo(x(point.step),y(point[key]));
+      ctx.strokeStyle=color;
+      ctx.lineWidth=benchmark && specialist && key===deckKey?3:key==='train_wr'?1.3:2;
+      ctx.stroke();
+      const marks=benchmark || trace.length<18 ? trace : [trace.at(-1)];
+      const radius=benchmark && marks.length>w/6?1.5:2.8;
+      for(const point of marks) dot(x(point.step),y(point[key]),color,radius);
+    }
+  }
+  draw();
+  let selected=canvas.selection;
+  function hover(i) {
+    selected=Math.max(0,Math.min(i,points.length-1));
+    canvas.selection=selected;
+    const point=points[selected],px=x(point.step);
+    draw();
+    line(px,top,px,bottom,'#8ea7a9');
+    const lines=['第 '+fmt(point.step)+' 批'];
+    for(const [key,label,color] of series) {
+      if(!num(point[key])) continue;
+      const rival=key==='past'?point.past_step:key==='train_wr'?point.opponent:null;
+      lines.push(label+(rival==='v9'?' · 对 v9':num(rival)?' #'+fmt(rival):'')+'　'+format(point[key]));
+      dot(px,y(point[key]),'white',5);
+      dot(px,y(point[key]),color,3.5);
+    }
+    tip.textContent=lines.join('\n');
+    tip.hidden=false;
+    tip.style.left=Math.max(0,px+tip.offsetWidth+12>w?px-tip.offsetWidth-10:px+10)+'px';
+  }
+  if(num(selected)) hover(selected);
+  canvas.onpointermove=e=>{
+    const target=e.clientX-canvas.getBoundingClientRect().left;
+    let lo=0,hi=points.length-1;
+    while(lo<hi) {
+      const mid=Math.floor((lo+hi)/2);
+      if(x(points[mid].step)<target) lo=mid+1;
+      else hi=mid;
+    }
+    if(lo>0 && Math.abs(x(points[lo-1].step)-target)<Math.abs(x(points[lo].step)-target)) lo--;
+    if(lo!==selected) hover(lo);
+  };
+  canvas.onkeydown=e=>{
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight') {
+      e.preventDefault();
+      hover(num(selected)?selected+(e.key==='ArrowLeft'?-1:1):points.length-1);
+    } else if(e.key==='Escape') canvas.onblur();
+  };
+  canvas.onpointerleave=canvas.onblur=()=>{
+    selected=canvas.selection=null;
+    tip.hidden=true;
+    draw();
+  };
+}
+
+function redraw() {
+  plot($('bench'),bench,opponents,pct,'首次换座评测后显示趋势');
+  const branch=specialist?rows.filter(inSpecialist):rows;
+  const sample=range==='all'?rows:range==='specialist'?branch:branch.slice(-Number(range));
+  for(const card of $('plots').children) {
+    const canvas=card.querySelector('canvas'), key=canvas.key;
+    const distill=key==='distill_loss'||key==='agreement';
+    const end=data?.status.distill_steps;
+    card.hidden=distill && (specialist && range!=='all' || sample.length>0 && sample[0].step>end);
+    if(card.hidden) continue;
+    card.style.order=distill && data?.status.step>end ? 1 : 0;
+    const [label,description,format]=metrics[key];
+    const relative=key==='train_wr';
+    const series=relative?[['train_wr','单批得分','#99cebf'],['average','滚动均值',teal]]:
+      [[key,label,canvas.color]];
+    canvas.setAttribute('aria-label',label+'，按左右方向键浏览批次');
+    card.querySelector('p').textContent=description;
+    const history=distill?sample.filter(r=>num(r[key])):relative && specialist && range==='all'?branch:sample;
+    const last=history.findLast(r=>num(r[key]));
+    const value=card.querySelector('strong');
+    value.style.color=canvas.color;
+    value.textContent=format(last?.[relative?'average':key]);
+    plot(canvas,history,series,format,relative?(specialist?'首批'+deck+'专项对战后显示得分':'与冻结历史模型对战后显示得分'):'等待训练记录');
+  }
+}
+
+async function request(path,options) {
+  const response=await fetch('/api/'+path,{...options,signal:AbortSignal.timeout(12000)});
+  const body=await response.json();
+  if(!response.ok) throw new Error(body.error || '请求失败');
+  return body;
+}
+async function refresh(action) {
+  clearTimeout(timer);
+  const sequence=++refresh.sequence;
+  let error='';
+  if(action) {
+    pending=true;
+    $('action').disabled=true;
+    try { await request(action,{method:'POST',headers:{'X-Console-Action':'1'}}); }
+    catch(e) { error=e.message; }
+    pending=false;
+  }
+  try {
+    const result=await request('status?range=all&cursor='+encodeURIComponent(cursor));
+    if(sequence!==refresh.sequence) return;
+    const changed=!data || result.history_cursor!==cursor ||
+      JSON.stringify(data.benchmarks)!==JSON.stringify(result.benchmarks);
+    data=result;
+    showStatus();
+    if(changed) {
+      updateHistory();
+      showBenchmarks();
+      redraw();
+    }
+  } catch(e) {
+    if(sequence!==refresh.sequence) return;
+    error=error || e.message;
+    $('action').disabled=true;
+    put('connection','连接失败，正在重试');
+  }
+  put('error',error);
+  $('error').hidden=!error;
+  timer=setTimeout(()=>refresh(),2000);
+}
+refresh.sequence=0;
+$('action').onclick=()=>refresh($('action').dataset.action);
+window.addEventListener('resize',redraw);
+redraw();
+refresh();
+</script>
+</body>
+</html>

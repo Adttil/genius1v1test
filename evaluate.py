@@ -3,7 +3,6 @@ from pathlib import Path
 import os,json,time
 from policy import torch,load_teacher
 from learn import Runner,teach
-from arena import Arena
 from search import improve
 from stats import summarize,contrast
 import numpy as np
@@ -28,6 +27,7 @@ class Evaluator:
         extra=hits=changes=0
         used=np.zeros(len(seeds),int)
         keys=np.random.default_rng(821672+batch_id).integers(1,2**60,(len(seeds),3),dtype=np.int64)
+        from arena import Arena
         with Arena(seeds,legacy=self.version!=9,device=self.device) as a:
             while a.observe():
                 if a.meta[:,2].max()%8==0:pause()

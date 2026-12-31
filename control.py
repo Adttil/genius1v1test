@@ -85,6 +85,19 @@ def finite(value):
     return type(value) is int or (type(value) is float and math.isfinite(value))
 
 
+def collapse(rows):
+    from statistics import mean
+    if len(rows) < 100 or rows[0]["step"] + 99 != rows[-1]["step"]:
+        return False
+    for chunk in (rows[:50], rows[50:]):
+        if mean(r["entropy"] for r in chunk) >= .08:
+            return False
+        duel = [r["win_rate"] for r in chunk if finite(r.get("win_rate"))]
+        if mean(r["draw_rate"] for r in chunk) < .90 and (len(duel) < 20 or mean(duel) > .12):
+            return False
+    return True
+
+
 def read_object(raw, *, status=False):
     try:
         data = json.loads(raw)

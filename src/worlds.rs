@@ -1,4 +1,4 @@
-//! Samples fixed Linnea mirror worlds using an independent caller seed.
+//! Samples fixed-deck worlds using an independent caller seed.
 //! `sample` replays the opening. `later` reconstructs an ordinary action prompt.
 
 use std::sync::LazyLock;
@@ -15,10 +15,37 @@ use retaim_core::{
     },
 };
 
+#[cfg(ice)]
+use retaim_core::v2::types::tag_bit;
+
+#[cfg(ice)]
+fn deck_defs(p: &PlayerStateV2) -> Option<[u16; 30]> {
+    let mut ids: [u16; 30] = p.initial_pile_defs.as_slice().try_into().ok()?;
+    ids.sort_unstable();
+    Some(ids)
+}
+
+#[cfg(ice)]
+pub fn tagged(p: &PlayerStateV2, tag: u128) -> Option<u16> {
+    p.initial_pile_defs.iter().copied().find(|&id| REG.entities[id as usize].tags & tag != 0)
+}
+
+#[cfg(ice)]
+static ICE_DECKS: LazyLock<Option<DeckPool>> = LazyLock::new(|| {
+    DeckPool::from_toml_str(&REG, "ice", include_str!("../assets/ice.toml")).ok()
+});
+
+#[cfg(ice)]
+fn initial_deck(p: &PlayerStateV2) -> Option<&'static OwnedDeckSpec> {
+    ICE_DECKS.as_ref()?.decks.iter().find(|deck| deck.characters == p.initial_char_ids)
+}
+
+#[cfg(not(ice))]
 const LEGEND: u32 = 330012;
 const BLESSING: u32 = 331007;
 const RANDOM_TRIES: usize = 64;
 
+#[cfg(not(ice))]
 static DECK: LazyLock<Option<OwnedDeckSpec>> = LazyLock::new(|| {
     let mut pool = DeckPool::from_toml_str(
         &REG, "linnea", include_str!("../assets/linnea.toml"),
@@ -46,6 +73,13 @@ fn mulligan(t: &OppPublicTracker, side: usize, rng: &mut MinStdRng) -> Option<u8
 fn our_opening(
     deck: &OwnedDeckSpec, me: &PlayerStateV2, mask: u8, rng: &mut MinStdRng,
 ) -> Option<[u32; 30]> {
+    #[cfg(ice)]
+    let (legend, blessing) = (
+        REG.entities[tagged(me, tag_bit::LEGEND)? as usize].official_id,
+        REG.entities[tagged(me, tag_bit::BLESSING)? as usize].official_id,
+    );
+    #[cfg(not(ice))]
+    let (legend, blessing) = (LEGEND, BLESSING);
     let mut hand = Vec::with_capacity(5);
     for c in me.hands.iter() {
         hand.push(REG.entities.get(c.def_idx as usize)?.official_id);
@@ -53,9 +87,9 @@ fn our_opening(
     // At action-phase entry the Blessing plays itself from the hand or pile.
     if hand.len() == 4 {
         let first = usize::from(mask & 1 == 0);
-        hand.insert(first + rng.next_bound(5 - first), BLESSING);
+        hand.insert(first + rng.next_bound(5 - first), blessing);
     }
-    if hand.len() != 5 || (mask & 1 == 0) != (hand[0] == LEGEND) {
+    if hand.len() != 5 || (mask & 1 == 0) != (hand[0] == legend) {
         return None;
     }
     let mut rest = deck.cards.to_vec();
@@ -75,7 +109,7 @@ fn our_opening(
         } else {
             // perform_switch_hands skips all returned definitions on redraw.
             let pos = rest.iter().position(|v| {
-                if i == 0 { *v == LEGEND } else { !replacements.contains(v) }
+                if i == 0 { *v == legend } else { !replacements.contains(v) }
             })?;
             rest.swap_remove(pos)
         };
@@ -89,13 +123,23 @@ fn our_opening(
 /// passive skills, dice conversions and public trackers are internally consistent.
 /// Uses a simple opening prior for the opponent's mulligan and reroll.
 pub fn sample(g: &GameV2, seed: u32) -> Option<GameV2> {
-    let deck = DECK.as_ref()?;
     let s = &g.state;
+    #[cfg(ice)]
+    let (deck, other) = (initial_deck(&s.players[0])?, initial_deck(&s.players[1])?);
+    #[cfg(not(ice))]
+    let (deck, other) = (DECK.as_ref()?, DECK.as_ref()?);
+    #[cfg(ice)]
+    let (other_legend, other_blessing) = (
+        REG.entities[tagged(&s.players[1], tag_bit::LEGEND)? as usize].official_id,
+        REG.entities[tagged(&s.players[1], tag_bit::BLESSING)? as usize].official_id,
+    );
+    #[cfg(not(ice))]
+    let (other_legend, other_blessing) = (LEGEND, BLESSING);
     if s.round != 1 || s.phase != PhaseKind::Action
         || s.waiting != (WaitingV2::Action { who: 0 }) || s.current_turn != 0
         || s.step_count != 0 || !g.history.as_slice().is_empty()
         || s.config.initial_hands_count != 5 || s.opp_pub.tuned_count != [0, 0]
-        || s.players.iter().any(|p| p.initial_char_ids != deck.characters)
+        || s.players[0].initial_char_ids != deck.characters || s.players[1].initial_char_ids != other.characters
     {
         return None;
     }
@@ -115,14 +159,14 @@ pub fn sample(g: &GameV2, seed: u32) -> Option<GameV2> {
 
     for attempt in 0..=RANDOM_TRIES {
         let opp_mask = mulligan(&s.opp_pub, 1, &mut rng)?;
-        let mut opp_order = deck.cards;
+        let mut opp_order = other.cards;
         rng.shuffle(&mut opp_order);
         if attempt == RANDOM_TRIES {
             // Bound latency even when repeated proposals miss the public count.
             // Place the Blessing in a kept slot, first redraw or deep in the pile.
-            let legend = opp_order.iter().position(|&id| id == LEGEND)?;
+            let legend = opp_order.iter().position(|&id| id == other_legend)?;
             opp_order.swap(0, legend);
-            let blessing = opp_order.iter().position(|&id| id == BLESSING)?;
+            let blessing = opp_order.iter().position(|&id| id == other_blessing)?;
             let target = if public_pile_len == 25 {
                 (1..5).find(|i| opp_mask & (1 << i) == 0).unwrap_or(5)
             } else {
@@ -132,7 +176,7 @@ pub fn sample(g: &GameV2, seed: u32) -> Option<GameV2> {
         }
         let opp_preset = 1 + rng.next_bound(2) as u8;
         let mut w = GameV2::new_game(
-            &REG, deck.characters, &my_order, deck.characters, &opp_order,
+            &REG, deck.characters, &my_order, other.characters, &opp_order,
             config, rng.next_u32(),
         ).ok()?;
         w.state.config = s.config;
@@ -141,7 +185,7 @@ pub fn sample(g: &GameV2, seed: u32) -> Option<GameV2> {
         }
         let sampled_hand = &w.state.players[1].hands;
         let has_blessing = sampled_hand.iter().any(|c| {
-            REG.entities[c.def_idx as usize].official_id == BLESSING
+            REG.entities[c.def_idx as usize].official_id == other_blessing
         });
         if has_blessing != (public_pile_len == 25) {
             continue;
@@ -209,6 +253,7 @@ fn board_max_id(p: &PlayerStateV2) -> u16 {
         .map(|uid| uid.0).max().unwrap_or(0)
 }
 
+#[cfg(not(ice))]
 static DEFS: LazyLock<Option<[u16; 30]>> = LazyLock::new(|| {
     let mut ids = [0; 30];
     for (id, &official) in ids.iter_mut().zip(&DECK.as_ref()?.cards) {
@@ -226,7 +271,13 @@ fn take(pool: &mut Vec<u16>, id: u16) -> Option<()> {
 
 fn remaining(defs: &[u16; 30], counts: &[u8; 30], opponent: bool) -> Option<Vec<u16>> {
     let mut pool = defs.to_vec();
+    #[cfg(not(ice))]
     take(&mut pool, REG.find_entity(BLESSING)?)?;
+    #[cfg(ice)]
+    {
+        let id = defs.iter().copied().find(|&d| REG.entities[d as usize].tags & tag_bit::BLESSING != 0)?;
+        take(&mut pool, id)?;
+    }
     for (i, &n) in counts.iter().enumerate() {
         if n == 0 { continue; }
         if i > 0 && defs[i - 1] == defs[i] { return None; }
@@ -271,10 +322,16 @@ fn dice_prior(p: &PlayerStateV2, n: u8, omni: bool, rng: &mut MinStdRng) -> Dice
     }
     let useful = p.useful_elem_mask(&REG);
     let blessing = p.supports.iter().any(|c| REG.entities[c.def_idx as usize].official_id == BLESSING);
+    #[cfg(ice)]
+    let ice = p.supports.iter().any(|c| REG.entities[c.def_idx as usize].official_id == 331008);
+    #[cfg(not(ice))]
+    let ice = false;
     let mut rolls = [DiceKind::Void; 16];
     let slots = &mut rolls[..usize::from(n.max(8))];
     for (i, die) in slots.iter_mut().enumerate() {
-        if blessing && i < 4 {
+        if ice && i < 4 {
+            *die = if i < 2 { DiceKind::Cryo } else { DiceKind::Dendro };
+        } else if blessing && i < 4 {
             *die = if i < 2 { DiceKind::Geo } else { DiceKind::Pyro };
         } else {
             let mut d = 1 + rng.next_bound(8) as u8;
@@ -331,12 +388,16 @@ fn linnea_cards(g: &GameV2, opp: usize, expected: usize) -> Option<Vec<(u16, u8)
 pub fn later(g: &GameV2, played: &[u8; 30], mine: &[u8; 30], seed: u32) -> Option<GameV2> {
     let real = &g.state;
     let WaitingV2::Action { who } = real.waiting else { return None; };
-    let deck = DECK.as_ref()?;
+    #[cfg(not(ice))]
+    {
+        let deck = DECK.as_ref()?;
+        if real.players.iter().any(|p| p.initial_char_ids != deck.characters) { return None; }
+    }
     if who > 1 || real.current_turn != who || real.phase != PhaseKind::Action
         || real.round == 0 || !g.stack.is_empty() || g.stack.pending_request.is_some()
         // The Legend can put generated cards on either side's pile bottom.
         // A count check alone cannot identify subsequent draws or overdraws.
-        || real.players.iter().any(|p| p.initial_char_ids != deck.characters || p.legend_used)
+        || real.players.iter().any(|p| p.legend_used)
     {
         return None;
     }
@@ -344,9 +405,12 @@ pub fn later(g: &GameV2, played: &[u8; 30], mine: &[u8; 30], seed: u32) -> Optio
     let opp = me ^ 1;
     let us = &real.players[me];
     let them = &real.players[opp];
-    let defs = DEFS.as_ref()?;
+    #[cfg(ice)]
+    let (ours, defs) = (&deck_defs(us)?, &deck_defs(them)?);
+    #[cfg(not(ice))]
+    let (ours, defs) = (DEFS.as_ref()?, DEFS.as_ref()?);
     let mut rng = MinStdRng::new(seed.wrapping_add(1));
-    let mut my_pool = remaining(defs, mine, false)?;
+    let mut my_pool = remaining(ours, mine, false)?;
     let mut pool = remaining(defs, played, true)?;
     let tuned = usize::from(real.opp_pub.tuned_count[opp]);
     let n = them.hands.len();
@@ -373,7 +437,10 @@ pub fn later(g: &GameV2, played: &[u8; 30], mine: &[u8; 30], seed: u32) -> Optio
     }
     // Opening slot zero is a known Legend while retained. If it disappeared
     // and was not publicly played, assign it only to a plausible hidden zone.
+    #[cfg(not(ice))]
     let legend = REG.find_entity(LEGEND)?;
+    #[cfg(ice)]
+    let legend = tagged(them, tag_bit::LEGEND)?;
     let retained = usize::from(s.opp_pub.init_slot0_slot[opp]);
     let mut hand = [None; MAX_HANDS];
     if n > hand.len() { return None; }
@@ -453,8 +520,14 @@ fn public_board(g:&GameV2,me:usize,defs:&[u16])->GameStateV2 {
         }
     }
     s.next_uid = board_max_id(&s.players[0]).max(board_max_id(&s.players[1])).max(66);
+    #[cfg(not(ice))]
     for p in &mut s.players {
         for &d in defs { p.initial_pile_defs.push(d); }
+    }
+    #[cfg(ice)]
+    for (p, src) in s.players.iter_mut().zip(&real.players) {
+        src.initial_pile_defs.copy_active_into(&mut p.initial_pile_defs);
+        p.initial_pile_defs.as_mut_slice().sort_unstable();
     }
     s.players[me].dice = us.dice;
     s

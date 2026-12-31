@@ -1,6 +1,5 @@
 """Batched distillation and on-policy self-play. Each update owns complete, fresh games."""
 from policy import torch,nn,F
-from arena import Arena
 import time, math, numpy as np
 
 def amp(device):
@@ -49,6 +48,7 @@ def sample(lp):
 
 @torch.no_grad()
 def rollout(trainer,step,batch,seeds,mode,pause):
+    from arena import Arena
     d=trainer.device
     rows=[]
     side=(np.arange(batch)+step)%2

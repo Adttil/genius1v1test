@@ -33,27 +33,31 @@ class Belief(nn.Module):
     Returns FP32 mean NLL [B] or [B,K]. log_prob() returns the joint log mass
     instead. Compare hypotheses of equal, publicly consistent lengths only.
     """
-    def __init__(self):
+    def __init__(self, *, d=96, hidden=128, layers=2, context_dim=0):
         super().__init__()
-        d = 96
+        self.context_dim = context_dim
         self.entity = nn.Embedding(5400, 16, padding_idx=0)
         self.context = nn.Sequential(
-            nn.Linear(2448 + 122 + 30 + (96 + 24 + 30) * 16, 128),
-            nn.LayerNorm(128), nn.SiLU(), nn.Linear(128, d),
+            nn.Linear(2448 + 122 + 30 + (96 + 24 + 30) * 16 + context_dim, hidden),
+            nn.LayerNorm(hidden), nn.SiLU(), nn.Linear(hidden, d),
         )
         self.previous = nn.Linear(16, d, bias=False)
         self.die_embed = nn.Embedding(9, 16, padding_idx=0)
         self.pos = nn.Parameter(torch.randn(1, 26, d) * 0.15)
-        self.blocks = nn.Sequential(_CausalBlock(d), _CausalBlock(d), nn.LayerNorm(d))
+        self.blocks = nn.Sequential(*(_CausalBlock(d) for _ in range(layers)), nn.LayerNorm(d))
         # Thirty deck slots and a generated-card channel. The latter factors
         # dense IDs 200..5399 into 80 groups of 65 to avoid a full vocab softmax.
         self.cards = nn.Linear(d, 31 + 80 + 65)
         self.dice = nn.Linear(d, 8)
         self.register_buffer("lanes", torch.arange(1, 9), persistent=False)
 
-    def encode(self, obs, ids, eq, mask, deck, played):
+    def encode(self, obs, ids, eq, mask, deck, played, context=None):
         emb = self.entity(torch.cat((ids, eq, deck), 1)).flatten(1)
         inputs = torch.cat((obs, mask, played, emb), 1)
+        if self.context_dim:
+            if context is None or context.shape != (len(obs), self.context_dim):
+                raise ValueError("Missing actor context")
+            inputs = torch.cat((inputs, context.detach().float()), 1)
         return self.context(inputs.to(self.context[0].weight.dtype))
 
     def _decode(self, context, hand, dice):
@@ -94,25 +98,25 @@ class Belief(nn.Module):
         dice_lp = F.log_softmax(logits, -1).gather(-1, index).squeeze(-1)
         return torch.cat((hand_lp, dice_lp), 1).masked_fill(truth == 0, 0.0)
 
-    def log_prob(self, obs, ids, eq, mask, deck, played, truth):
+    def log_prob(self, obs, ids, eq, mask, deck, played, truth, context=None):
         """Joint conditional log probability. This does not correct proposal bias."""
         if truth.ndim not in (2, 3) or truth.shape[0] != obs.shape[0] or truth.shape[-1] != 26:
             raise ValueError("Expected truth [B,26] or [B,K,26] matching the observation batch")
-        ctx = self.encode(obs, ids, eq, mask, deck, played)
+        ctx = self.encode(obs, ids, eq, mask, deck, played, context)
         if truth.ndim == 3:
             k = truth.shape[1]
             ctx, deck, played = (t.repeat_interleave(k, dim=0) for t in (ctx, deck, played))
         lp = self._token_logp(ctx, deck, played, truth.reshape(-1, 26))
         return lp.sum(-1).reshape(truth.shape[:-1])
 
-    def forward(self, obs, ids, eq, mask, deck, played, truth):
-        joint = self.log_prob(obs, ids, eq, mask, deck, played, truth)
+    def forward(self, obs, ids, eq, mask, deck, played, truth, context=None):
+        joint = self.log_prob(obs, ids, eq, mask, deck, played, truth, context)
         return -joint / truth.ne(0).sum(-1).clamp_min(1)
 
     score = forward
 
     @torch.no_grad()
-    def sample(self, obs, ids, eq, mask, deck, played, *, allowed, retained, legend: int, uniforms, excluded=None):
+    def sample(self, obs, ids, eq, mask, deck, played, *, allowed, retained, legend: int, uniforms, excluded=None, context=None):
         """Draw [B,K,26] int32 worlds from the visible root and caller's uniforms.
 
         allowed contains dense IDs of possible generated cards, zero padded.
@@ -155,7 +159,7 @@ class Belief(nn.Module):
             code = (deck[:, 30:].long() - 200).clamp_min(0)
             hi, lo = (t.repeat_interleave(k, 0) for t in (code // 65, code % 65))
 
-        ctx = self.encode(obs, ids, eq, mask, deck[:, :30], played)
+        ctx = self.encode(obs, ids, eq, mask, deck[:, :30], played, context)
         ctx, deck, left, retained, hand_len, dice_len, valid = (
             t.repeat_interleave(k, 0) for t in
             (ctx, deck, left, retained, hand_len, dice_len, valid)

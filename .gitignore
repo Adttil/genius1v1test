@@ -36,3 +36,5 @@ tools/render.py
 tools/preview_diagrams.py
 tests/history/
 *.part
+handoff/*.zip
+exchange/
